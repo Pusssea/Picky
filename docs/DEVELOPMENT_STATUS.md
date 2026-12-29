@@ -1,6 +1,30 @@
 # Picky V0.2 开发记录
 
-## 批次 01 · 性能基线已采集，等待交接分析
+## 批次 02 · 交接时序与首次漏滑，待单变量验证
+
+从 1e7216a 开始，分析工具提交 37c9d41。最近 HEAD 用 git log -1 查询。应用源码已恢复，无探针、无交互参数修改。离线 testDebugUnitTest assembleDebug lintDebug 成功（final-build.log），XML 10 项全通过，lint 无问题。只读 AVD 已关闭。未验证真机和稳定 60 Hz。
+
+同一 Android 15 Picky AVD，720×1520、SwiftShader，全部 16 张测试图一次洗牌，首两张为火箭和蓝色横图。每轮撤销，覆盖安装原 APK 后恢复同一会话。证据在本地 delivery/v02-b02/，包括 deck.png、original.png、movie/swipes.mp4、movie.jpg、各组原始日志和截图。录屏单独采集。下表为相同 Measure-Picky.ps1 整段手势，按轮列出卡顿帧/总帧、卡顿率和 P50/P90（ms）。
+
+| 版本 | 1 | 2 | 3 |
+| --- | --- | --- | --- |
+| 交接探针 full1–3 | 46/407，11.30%，29/40 | 51/410，12.44%，30/38 | 47/417，11.27%，30/40 |
+| 交付原版 original1–3 | 47/410，11.46%，31/42 | 90/363，24.79%，32/48 | 52/409，12.71%，30/40 |
+
+不同热身、主机负载和探针开销限制比较，不能据此宣称改善。full-events.txt 尾部三轮均按删除、撤销、保留、撤销、收藏、撤销提交，未见重复。repeat/check.jpg 三轮进度 0→1→0，待删 4→5→4，收藏保持 2。
+
+### 交接帧定位
+
+- repeat/timeline.csv 三次有效左滑中，UI 峰值 38.81、38.91、42.00 ms，撤销 28.07、33.08、32.36 ms。六次峰值均包含 SortScreen 新 scope 和照片组合。对应 IssueDrawCommandsStart 到 FrameCompleted 分别 10.04、9.32、10.76 和 19.81、11.73、14.92 ms，含等待，不代表纯 GPU 时间。publish 标记区间约 0.33–1.48 ms，不含此前数据库等待。
+- 切换前后 ready 为真。左滑时新加载的是预取队尾，三次均 MEMORY_CACHE。撤销峰值未出现加载事件。onLoading 仅指 Coil 状态回调，无法据此确认请求开始时间。数据只把热点缩小到交接重组和绘制阶段，尚不能独立归因于作用域重建、单个组件或解码。冷启动后的 probe 有效左滑两次峰值 77.4、64.1 ms，clean 原版为 77.0、75.3 ms，首轮均未提交，需分开报告。
+- 探针补丁为本地 probe.patch 和 release.patch，分别基于未修改的应用，勿叠加。用 git apply --check 核对后单独应用并离线构建，按批次 01 的 -Stages 操作，保存对应 adb logcat -d -v raw PickyProbe:I '*:S' 或 PickyRelease:I 的输出为分段目录下 UTF-8 events.txt，完成后反向应用补丁。运行 python tools/align_frames.py <分段目录>，不带 events.txt 也可分析帧。以 System.nanoTime 对齐相邻 HandleInputStart，after_ui 含帧间空档，事件行按 sample 和 frame 去重。probe、repeat、clean 共 27 项 UI 峰值与原脚本交叉验证一致。
+
+### 下批入口
+
+1. 从 Git 状态和本记录恢复。先查 probe/check.jpg、clean/check.jpg 与 release/events.txt。每次新安装后先短上拖取消再慢左，三个分段组首次左滑均未改变计数。原版 clean/left1 为 18/34 卡顿，P90 250 ms，绘制命令到帧完成一度达 378 ms。release 组首次左滑脚本从 x360 到 36，松手时累计仅 198.7 px，低于 720×0.28=201.6 px，最后移动已过 391 ms，未取消、未提交。接着两次累计 308.7、312.1 px，均提交。未记录真实 ACTION_UP 坐标，不能确定是注入、分发还是手势处理丢失尾段。
+2. 冷启动复现时同时记录 DOWN、最后 MOVE 与 UP 坐标及时间，核对触摸阈值和取消路径，先区分 ADB 输入与 Compose 累积差异，勿降低阈值掩盖问题。交接性能单独试验，可先量化照片层在角色不变时的重复组合，保留图片身份、预取和撤销。固定首图、分冷热各三轮复测，继续使用新交付目录。设计、手势精修和其余验收仍待做。
+
+## 批次 01 · 性能基线（历史记录）
 
 应用起点 d965b56，工作树当时干净。最近脚本提交 44447d7，当前 HEAD 用 git log -1 核实。本批仅新增测试工具与记录，应用仍为 0.1。周额度和五小时额度不可读。
 

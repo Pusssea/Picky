@@ -1,0 +1,4 @@
+interface:
+  display_name: "Picky UI Review"
+  short_description: "Review Picky Android screens against device evidence"
+  default_prompt: "Use $ui-design-review to review Picky screenshots and gesture recordings."

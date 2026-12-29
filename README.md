@@ -31,8 +31,14 @@ Debug APK 在 `app/build/outputs/apk/debug/app-debug.apk`。本地交付目录 `
 | domain | 月份范围、会话、撤销与分类规则 |
 | ui/screens | 月份、整理和队列复核 |
 | ui/components、ui/theme | 公共控件、PickyTheme、图标和粒子外观 |
-| ui/gesture | SwipeRules.kt 中的 MotionSpec 集中管理阈值、弹簧、旋转、顶升和粒子参数 |
-| ui/animation | CardMotion.kt 控制跟手与惯性，EdgeDust.kt 实现固定粒子池和 Canvas 绘制 |
+| ui/gesture | SwipeRules.kt 决定方向与阈值，DragPhysics.kt 将原始拖动映射到视觉位移和初速 |
+| ui/animation | CardMotion.kt 管理飞出与撤销，PhotoLift.kt 控制顶升，EdgeDust.kt 绘制边缘反馈，ReducedMotion.kt 监听系统动画设置 |
 | app/src/test | 范围、洗牌、手势与会话 JVM 测试 |
 
 详见 [设计约定](docs/DESIGN_SYSTEM.md)、[路线图](docs/ROADMAP.md) 和 [验收记录](docs/VERIFICATION.md)。
+
+## V0.2 验收入口
+
+当前为交互精修阶段。以 app/build.gradle.kts 的 versionName 为准。恢复开发先读[当前进度](docs/DEVELOPMENT_STATUS.md)。核对[设计系统](docs/DESIGN_SYSTEM.md)、[动效公式与测量](docs/MOTION_GUIDELINES.md)、[页面证据](docs/UI_REVIEW_CHECKLIST.md)。
+
+重要界面修改调用 [$ui-design-review](.agents/skills/ui-design-review/SKILL.md)，从实际安装包采集对照截图和手势录屏。隔离测试机准备好脚本要求的 0/16 会话后运行 tools/Measure-Picky.ps1，分别进行普通计时、-Record、-TailCases、-UpCases，每次指定不同的 -OutputDirectory 与正确的 -Adb 路径。该脚本会操作测试队列。新证据不覆盖既有交付，未测项单列。

@@ -1,5 +1,15 @@
 # Picky V0.2 开发记录
 
+## 批次 10 · 0.2 调试候选，冷态撤销待查
+
+起点 c94250f，代码 92c624b，审查记录 deec16f。versionCode 2、versionName 0.2。只新增三个启用图标前景，未改粒子、底色、禁用、手势、业务与系统栏。最近离线 testDebugUnitTest assembleDebug lintDebug 成功，19 项单测无失败，lint 无问题。项目审查 Skill 校验通过。
+
+交付 delivery/v02-b10/Picky-0.2-debug.apk，SHA-256 D807A397E046713E985F995DFA1AE022EEB982B2030EB01DAF86FDAFD7EAAA28。与 b08 相同证书，v2 验签、实际覆盖安装、设备哈希通过。未上传。测试只使用只读 Picky AVD，已关闭。
+
+- 详见 UI_REVIEW_CHECKLIST.md 批次 10。操作盘纯色对比度 3.91 / 4.00 / 4.14。末张、长图、横图、方图、旋转、后台和重启、无授权及部分授权有截图。TailCases 16 项和 UpCases 8 项进度检查通过，录像 record/swipes.mp4。30 组照片区像素一致。
+- 阻断最终验收：冷启动恢复 3/16 后三次点击撤销（间隔 800ms）仅回到 1/16，补点后 0/16。热态同节奏成功。保留 tripleUndo、undoDone、warmUndo 与 identity.csv。未定位原因，不推断漏事件或重复提交。
+- 恢复先核对 git status、git log -3、上述文档与安装包。下一批优先复现冷态撤销，核对每次输入、busy、前图加载、动画结束与 publish。再独立三轮性能和大图库测试。未测项包括普通竖拍、物理空库、权限恢复、加载中输入、真机触感和高刷。回收确认入口此前审批拒绝，勿重试，交人工验收。保留各批证据。
+
 ## 批次 09 · 设计规范、动效契约与审查 Skill
 
 起点 a67dd12，规范提交 a5b9e2f。仅文档与项目 Skill，应用源码仍为 c5ad7bb，versionName 0.1。最近成功构建沿用批次 08 最终修正版，assembleDebug、19 项单测与 lintDebug 通过。本批未重建，实装 delivery/v02-b08/Picky-b08-debug.apk 并核对 SHA-256，见 delivery/v02-b09/verified.txt。

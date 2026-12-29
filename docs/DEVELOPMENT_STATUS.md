@@ -1,5 +1,13 @@
 # Picky V0.2 开发记录
 
+## 批次 08 · 窄屏和横屏审查
+
+起点 3a96966。4d8762b 增加年份与全选分组换行、月份与数量分隔、短窗口紧凑操作区和主题尺寸。此中间版本出现右滑后画面停滞，勿交付。c5ad7bb 恢复原整理页 Box，改按窗口配置高度判断。离线 assembleDebug、19 项单测及 lintDebug 成功，delivery/v02-b08/Picky-b08-debug.apk 为修正后版本，见 rebuild.log、lint.log。
+
+实测见 UI_REVIEW_CHECKLIST.md。afterNarrow、afterRange、afterLand 为中间版布局对比，最终版 verifyLand、verify0、verify1、verifyUndo 确认横屏适配及 2→3→2，doubleKeep、doubleUndo 确认 2→4→2，按钮恢复。仅用隔离测试图片，AVD 已关闭。未验证权限、空库、普通竖图、真机及性能达标。
+
+恢复查 git status、git log -3 和本记录，优先复核最终版大字体、旋转系统栏、反向与长图切换。补齐缺失状态截图，再更新设计和动效规范及项目审查 Skill。
+
 ## 批次 07 · 顶栏避让和减动效
 
 起点 876244f，代码 1b9b68b。离线 testDebugUnitTest assembleDebug lintDebug 成功，19 项单测通过，lint 无问题。交付 delivery/v02-b07/Picky-b07-debug.apk，同目录保存 build.log、截图、录屏和原始测量。

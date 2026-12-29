@@ -7,10 +7,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import com.picky.domain.Decision
 import com.picky.ui.theme.LocalStyle
 
 @Composable
@@ -29,6 +32,21 @@ fun Tool(
 ) {
     IconButton(onClick = onClick, enabled = enabled, modifier = Modifier.size(48.dp)) {
         Icon(icon, name, tint = if (enabled) tint else tint.copy(alpha = .27f))
+    }
+}
+
+@Composable
+fun QueueCount(kind: Decision, count: Int) {
+    val s = LocalStyle.current
+    val trash = kind == Decision.REMOVE
+    val name = if (trash) "待删除" else "临时收藏"
+    Row(
+        Modifier.clearAndSetSemantics { contentDescription = "$name，$count 张" },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(7.dp)
+    ) {
+        Icon(if (trash) s.icons.trash else s.icons.favorite, null, Modifier.size(22.dp))
+        Text(count.toString(), style = s.type.titleMedium)
     }
 }
 

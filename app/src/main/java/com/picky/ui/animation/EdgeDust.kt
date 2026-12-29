@@ -44,7 +44,7 @@ private class Pool {
             quota = 0f
             return
         }
-        val desired = (6 + (Spec.dustCount - 6) * progress).toInt()
+        val desired = (Spec.dustMinCount + (Spec.dustCount - Spec.dustMinCount) * progress).toInt()
         quota += (desired * dt / 430f) + (desired - active).coerceAtLeast(0) * .22f
         val count = min(quota.toInt(), (desired - active).coerceAtLeast(0))
         quota = (quota - count).coerceAtMost(3f)
@@ -58,7 +58,7 @@ private class Pool {
             g.drift = Random.nextFloat() * 36f - 18f
             g.range = Random.nextInt(Spec.dustSpreadMin, Spec.dustSpreadMax) * (.52f + .48f * progress)
             g.radius = Random.nextFloat()
-            g.alpha = .48f + Random.nextFloat() * .52f
+            g.alpha = .64f + Random.nextFloat() * .36f
             alive = true
         }
     }

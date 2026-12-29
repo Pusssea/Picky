@@ -82,7 +82,7 @@ private fun PickyApp(model: PickyModel = viewModel()) {
         AlertDialog(
             onDismissRequest = { replacement = null },
             title = { Text("开始新一轮整理？") },
-            text = { Text("上次进度和撤销历史将被替换。待删除和临时收藏仍会保留。") },
+            text = { Text("上次进度和撤销历史将被替换。已标记的照片会保留在各自列表中。") },
             dismissButton = { TextButton({ replacement = null }) { Text("取消") } },
             confirmButton = { TextButton({ replacement = null; model.start(range) }) { Text("开始整理") } }
         )

@@ -155,12 +155,13 @@ fun SortScreen(
             } else Spacer(Modifier.height(66.dp + s.gap * 2))
             HorizontalDivider(Modifier.padding(horizontal = s.margin))
             Row(Modifier.fillMaxWidth().heightIn(min = 54.dp), verticalAlignment = Alignment.CenterVertically) {
-                TextButton({ queue(Decision.REMOVE) }, Modifier.weight(1f), enabled = !motion.busy) {
-                    Text("待删除  ${deck.trash}", color = s.ink)
+                val colors = ButtonDefaults.textButtonColors(contentColor = s.ink)
+                TextButton({ queue(Decision.REMOVE) }, Modifier.weight(1f), enabled = !motion.busy, colors = colors) {
+                    QueueCount(Decision.REMOVE, deck.trash)
                 }
                 VerticalDivider(Modifier.height(16.dp))
-                TextButton({ queue(Decision.FAVORITE) }, Modifier.weight(1f), enabled = !motion.busy) {
-                    Text("临时收藏  ${deck.stars}", color = s.ink)
+                TextButton({ queue(Decision.FAVORITE) }, Modifier.weight(1f), enabled = !motion.busy, colors = colors) {
+                    QueueCount(Decision.FAVORITE, deck.stars)
                 }
             }
         }

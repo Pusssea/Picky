@@ -1,5 +1,13 @@
 # V0.1 验收记录
 
+## 界面微调版
+
+- 运行 `.\gradlew.bat testDebugUnitTest assembleDebug lintDebug --offline`。8 个单元测试均通过，Lint 未报告问题。Debug APK 通过 v2 签名验证，并在 Android 15 模拟器覆盖安装和启动。
+- 实测 7 至 11 月的相邻选区已连通。4 至 6 月跨过空的 5 月时粉色仍连续，点空月不改变范围，统计仍为 3 张。
+- 整理页入口和复核页标签均仅显示图标及数量。读屏节点包含分类名称和张数。复核页仍显示明确的系统回收站确认操作。
+- 实测左右及上滑、短拖回弹、下滑和撤销。粒子上限由 66 调为 84，半径改为 1.1–3.2 dp。一次软件渲染采样共 321 帧，卡顿 29 帧（9.03%），中位 30 ms，P90 为 42 ms。静止一秒后仍为 321 帧。未验证真机 60 FPS。
+- 更新后的 delivery/Picky-swipes.mp4 约 13.36 秒，完整解码 274 帧。新版安装包大小 26,154,029 字节，SHA-256 为 `D48FA356FEF846E4181418137EBAC86C913080C264FE5272A24A53243A049A75`。下方保留初版记录，初版文件另存于 delivery/initial。
+
 ## 环境和样本
 
 Windows 11，Microsoft OpenJDK 17，Gradle 8.10.2，AGP 8.8.2，Kotlin 2.1.10，SDK 35。Android 15 AOSP x86_64 模拟器，WHPX、SwiftShader 软件渲染，720 × 1520，280 dpi。未连接真机。
@@ -21,7 +29,7 @@ Windows 11，Microsoft OpenJDK 17，Gradle 8.10.2，AGP 8.8.2，Kotlin 2.1.10，
 
 下一步建议先用中端真机验证触觉、快速连续操作、启动耗时和帧时间，再以测试图库覆盖 Android 11、万张图库、进程在系统对话框中被回收、外部移除文件及系统回收成功回调。当前图库索引和洗牌顺序需要与照片数量成比例的内存，数据库在初始化会话时批量写入。无法访问的记录会被过滤并保留在本地，以便权限恢复，未做长期清理。
 
-## 最终交付
+## 初版交付
 
 - 执行 `.\gradlew.bat clean testDebugUnitTest assembleDebug lintDebug --offline --no-daemon`，52 个任务全部执行，构建成功。8 个测试均通过，无跳过。最终离线 Lint 报告为 No issues found。此前联网检查另有 4 个 AndroidX 依赖升级提示，本版保留已验证的固定版本。
 - 通过 apksigner 验证 v2 签名。aapt 确认包名 com.picky，版本 0.1，minSdk 30，targetSdk 35，无 INTERNET 权限。最终 Debug APK 用 adb install -r 在模拟器上安装并冷启动成功，原 16 个样本均在。

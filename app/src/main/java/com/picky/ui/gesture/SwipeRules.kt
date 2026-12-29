@@ -30,7 +30,8 @@ object MotionSpec {
     const val dustLifeMax = 650
     const val dustSpreadMin = 24
     const val dustSpreadMax = 94
-    const val dustCount = 66
+    const val dustMinCount = 10
+    const val dustCount = 84
 }
 
 /** One instance per pointer sequence. Axis hysteresis survives a brief diagonal wobble. */

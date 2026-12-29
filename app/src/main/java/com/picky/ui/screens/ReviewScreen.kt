@@ -44,7 +44,7 @@ fun rememberTrashRequest(confirmed: (List<String>) -> Unit): (List<Photo>) -> Un
                 launcher.launch(IntentSenderRequest.Builder(intent.intentSender).build())
             } catch (_: Exception) {
                 pending = emptyList()
-                android.widget.Toast.makeText(context, "无法打开系统回收站，待删除记录已保留",
+                android.widget.Toast.makeText(context, "无法打开系统回收站，照片仍在列表中",
                     android.widget.Toast.LENGTH_LONG).show()
             }
         }
@@ -71,12 +71,11 @@ fun ReviewScreen(
                 verticalAlignment = Alignment.CenterVertically) {
                 Tool(s.icons.back, "返回", onClick = goBack)
                 for (tab in listOf(Decision.REMOVE, Decision.FAVORITE)) {
-                    val label = if (tab == Decision.REMOVE) "待删除  ${deck.trash}" else "临时收藏  ${deck.stars}"
                     Tab(selected = kind == tab, onClick = { selected = null; show(tab) },
                         modifier = Modifier.weight(1f), selectedContentColor = s.ink, unselectedContentColor = s.muted) {
                         Column(Modifier.heightIn(min = 48.dp), verticalArrangement = Arrangement.Center,
                             horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(label, style = s.type.titleMedium)
+                            QueueCount(tab, if (tab == Decision.REMOVE) deck.trash else deck.stars)
                             Spacer(Modifier.height(5.dp))
                             Box(Modifier.width(28.dp).height(2.dp)
                                 .background(if (kind == tab) s.accent else s.paper))
@@ -89,7 +88,7 @@ fun ReviewScreen(
                     preview != null -> AsyncImage(preview.uri, "照片预览",
                         Modifier.fillMaxSize().padding(horizontal = s.gap).clickable { selected = null },
                         contentScale = ContentScale.Fit)
-                    photos.isEmpty() -> Notice(if (removing) "没有待删除的照片" else "暂无临时收藏")
+                    photos.isEmpty() -> Notice("暂无照片")
                     else -> key(kind) {
                         LazyVerticalGrid(
                             columns = GridCells.Adaptive(104.dp), contentPadding = PaddingValues(4.dp),
@@ -110,7 +109,7 @@ fun ReviewScreen(
             if (preview != null || (removing && photos.isNotEmpty())) {
                 Box(Modifier.padding(horizontal = s.margin, vertical = s.gap)) {
                     if (preview != null) {
-                        PrimaryAction(if (removing) "移出待删除" else "取消临时收藏") {
+                        PrimaryAction(if (removing) "移出列表" else "取消收藏") {
                             selected = null
                             change(preview, null)
                             scope.launch {
@@ -134,7 +133,7 @@ fun ReviewScreen(
         AlertDialog(
             onDismissRequest = { confirm = false },
             title = { Text("将 ${batch.size} 张照片移入系统回收站？") },
-            text = { Text("照片将从图库移出。恢复期限由系统决定，取消后仍保留在待删除列表。") },
+            text = { Text("照片将从图库移出。恢复期限由系统决定，取消后列表会保留这些照片。") },
             dismissButton = { TextButton(onClick = { confirm = false }) { Text("取消") } },
             confirmButton = {
                 TextButton(onClick = { confirm = false; trash(batch) }) { Text("继续确认") }

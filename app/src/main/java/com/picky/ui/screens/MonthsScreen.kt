@@ -9,6 +9,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.*
@@ -111,11 +114,27 @@ private fun MonthCell(month: Int, photos: List<Photo>, range: MonthRange?, thumb
                       modifier: Modifier, onClick: () -> Unit) {
     val s = LocalStyle.current
     val enabled = photos.isNotEmpty()
-    val picked = range != null && month in range && enabled
-    val edge = picked && (range?.all == true || month == range?.start || month == range?.end)
-    val bg = if (edge) s.accent else if (picked) s.selection else s.paper
+    val inRange = range != null && month in range
+    val picked = inRange && enabled
+    val edge = picked && (month == range?.start || month == range?.end)
+    val bg = if (edge) s.accent else if (inRange) s.selection else s.paper
     val fg = if (edge) s.paper else if (enabled) s.ink else s.muted.copy(alpha = .45f)
-    Column(modifier.clip(s.corners).background(bg)
+    // Draw the gutter behind the clipped thumbnail, without enlarging its touch target.
+    // Empty months keep the band continuous but never gain a check or a click action.
+    val band = if (range == null || !inRange) modifier else modifier.drawBehind {
+        val number = month % 100
+        val gap = s.gap.roundToPx().toFloat()
+        val w = size.width
+        val h = size.height
+        val right = number % 3 != 0 && month + 1 in range
+        val below = number <= 9 && month + 3 in range
+        if (right) drawRect(s.selection, Offset(w / 2, 0f), Size(w / 2 + gap, h))
+        if (number % 3 != 1 && month - 1 in range) drawRect(s.selection, size = Size(w / 2, h))
+        if (below) drawRect(s.selection, Offset(0f, h / 2), Size(w, h / 2 + gap))
+        if (number > 3 && month - 3 in range) drawRect(s.selection, size = Size(w, h / 2))
+        if (right && below && month + 4 in range) drawRect(s.selection, Offset(w, h), Size(gap, gap))
+    }
+    Column(band.clip(s.corners).background(bg)
         .semantics { selected = picked }
         .clickable(enabled = enabled, onClick = onClick)) {
         Box(Modifier.fillMaxWidth().height(thumb).clip(s.corners).background(s.rule.copy(alpha = .52f))) {

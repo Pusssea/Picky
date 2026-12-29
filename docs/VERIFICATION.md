@@ -1,5 +1,12 @@
 # V0.1 验收记录
 
+## 月份底色、照片圆角与滑动光晕
+
+- 运行 `.\gradlew.bat --offline testDebugUnitTest assembleDebug lintDebug`。10 个测试通过，含 2 个光晕测试。Lint 无问题。APK 通过 v2 验签，已在 Android 15 模拟器覆盖安装并启动。
+- 7 月至 11 月正选和反选均为 6 张，起点红色跟随第一次点选。4 月至 6 月的粉色底连通，空的 5 月不可点。已检查队列缩略图、横图及长截图预览的圆角。
+- 在模拟器检查左、右、上滑光晕、短拖、下滑、超过阈值后拉回、撤销。长图滑动和队列预览采样 319 帧，卡顿 16 帧（5.02%），静止一秒后帧数未增加。设备与样本同下，尚未实测真机。
+- 本次录屏约 18.5 秒，完整解码 366 帧。安装包 SHA-256 为 `38E662B87D5CE4D0F31634D88DD14B69D302E6FE15A3943676F53FBA58D6EAAE`。上一版交付文件保存在 delivery/f24bf0d。
+
 ## 界面微调版
 
 - 运行 `.\gradlew.bat testDebugUnitTest assembleDebug lintDebug --offline`。8 个单元测试均通过，Lint 未报告问题。Debug APK 通过 v2 签名验证，并在 Android 15 模拟器覆盖安装和启动。

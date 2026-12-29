@@ -24,6 +24,10 @@ class Editorial(
     val remove: Color = Color(0xFFEF5350),
     val save: Color = Color(0xFF36B878),
     val star: Color = Color(0xFFF2B942),
+    // Enabled glyphs on the tinted action disks, independent of edge feedback.
+    val removeIcon: Color = Color(0xFFD33E39),
+    val starIcon: Color = Color(0xFFA36C08),
+    val saveIcon: Color = Color(0xFF188353),
     val selection: Color = Color(0xFFF9DAD9),
     val margin: androidx.compose.ui.unit.Dp = 22.dp,
     val gap: androidx.compose.ui.unit.Dp = 12.dp,

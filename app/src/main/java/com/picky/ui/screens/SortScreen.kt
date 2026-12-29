@@ -135,13 +135,13 @@ fun SortScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     val enabled = active && states[top.key] == Load.READY
-                    ActionDisk(s.icons.trash, "加入待删除", s.remove, enabled, disk) {
+                    ActionDisk(s.icons.trash, "加入待删除", s.remove, s.removeIcon, enabled, disk) {
                         motion.choose(Decision.REMOVE, action)
                     }
-                    ActionDisk(s.icons.favorite, "临时收藏", s.star, enabled, minOf(disk, s.secondarySize), true) {
+                    ActionDisk(s.icons.favorite, "临时收藏", s.star, s.starIcon, enabled, minOf(disk, s.secondarySize), true) {
                         motion.choose(Decision.FAVORITE, action)
                     }
-                    ActionDisk(s.icons.keep, "保留", s.save, enabled, disk) {
+                    ActionDisk(s.icons.keep, "保留", s.save, s.saveIcon, enabled, disk) {
                         motion.choose(Decision.KEEP, action)
                     }
                 }
@@ -163,7 +163,7 @@ fun SortScreen(
 
 @Composable
 private fun ActionDisk(
-    icon: ImageVector, name: String, tint: Color, enabled: Boolean, diameter: androidx.compose.ui.unit.Dp, small: Boolean = false,
+    icon: ImageVector, name: String, tint: Color, foreground: Color, enabled: Boolean, diameter: androidx.compose.ui.unit.Dp, small: Boolean = false,
     onClick: () -> Unit
 ) {
     Box(
@@ -174,6 +174,6 @@ private fun ActionDisk(
         contentAlignment = Alignment.Center
     ) {
         Icon(icon, null, Modifier.size(if (small) 28.dp else 32.dp),
-            tint = tint.copy(alpha = if (enabled) 1f else .48f))
+            tint = if (enabled) foreground else tint.copy(alpha = .48f))
     }
 }

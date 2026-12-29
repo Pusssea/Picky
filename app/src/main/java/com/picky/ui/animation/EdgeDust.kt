@@ -1,13 +1,11 @@
 package com.picky.ui.animation
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.platform.LocalDensity
@@ -45,9 +43,9 @@ private enum class Trail(
     val lifeMin: Int, val lifeMax: Int, val spread: Float, val drift: Float,
     val radius: Float, val fillMs: Float
 ) {
-    Scatter(210, 380, 48f, 22f, .66f, 200f),
-    Flow(410, 620, 24f, 46f, .83f, 320f),
-    Rise(370, 600, 54f, 8f, .72f, 310f)
+    Scatter(210, 380, 9f, 18f, .66f, 200f),
+    Flow(410, 620, 7f, 32f, .83f, 320f),
+    Rise(370, 600, 21f, 8f, .72f, 310f)
 }
 
 private fun Decision.trail() = when (this) {
@@ -78,7 +76,7 @@ internal class DustPool {
 
     internal fun liveCount(side: Decision) = grains.count { it.age < it.life && it.side == side }
 
-    fun frame(dt: Float, direction: Decision?, progress: Float) {
+    fun frame(dt: Float, direction: Decision?, progress: Float, accent: Boolean = false) {
         var active = 0
         alive = false
         for (g in grains) {
@@ -95,10 +93,14 @@ internal class DustPool {
         }
         if (direction == null || progress <= 0f) return
         val trail = direction.trail()
-        val desired = (Spec.dustMinCount + (Spec.dustCount - Spec.dustMinCount) * progress).toInt()
+        // Reserve headroom for a single threshold accent without growing the pool.
+        val target = if (direction == Decision.FAVORITE) 42 else 54
+        val desired = (Spec.dustMinCount + (target - Spec.dustMinCount) * progress).toInt()
         // Accumulate births by elapsed time, never by the number of rendered frames.
         quota += desired * dt / trail.fillMs
-        val count = min(quota.toInt(), (desired - active).coerceAtLeast(0))
+        val base = min(quota.toInt(), (desired - active).coerceAtLeast(0))
+        val extra = if (accent && direction == Decision.FAVORITE && progress >= 1f) 5 else 0
+        val count = min(base + extra, (Spec.dustCount - active).coerceAtLeast(0))
         quota -= quota.toInt()
         repeat(count) {
             // Do not recycle a still-visible grain when the drag turns or restarts.
@@ -133,9 +135,12 @@ internal class DustPool {
                 Decision.KEEP -> .15f + .85f * t
                 Decision.FAVORITE -> 1f - t
             }
-            val inward = (1f + g.range * travel) * density
+            val pad = dust.maxRadius * density
+            val top = g.side == Decision.FAVORITE
+            val band = if (top) min(size.height * .1f, 26f * density) else style.gap.toPx()
+            val inward = pad + min(g.range * density, (band - 2f * pad).coerceAtLeast(0f)) * travel
             val drift = g.drift * t * density
-            val y = size.height * g.origin + drift
+            val y = size.height * g.origin + drift.coerceIn(-size.height * .05f, size.height * .05f)
             val center = when (g.side) {
                 Decision.REMOVE -> Offset(inward, y)
                 Decision.KEEP -> Offset(size.width - inward, y)
@@ -152,12 +157,11 @@ internal class DustPool {
 }
 
 @Composable
-fun EdgeDust(motion: CardMotion, modifier: Modifier) {
+fun EdgeDust(motion: CardMotion, reducedMotion: Boolean, modifier: Modifier) {
     val style = LocalStyle.current
     val pool = remember { DustPool() }
     val glow = remember { EdgeGlow() }
     val depth = with(LocalDensity.current) { style.dust.glowDepth.toPx() }
-    val topInset = WindowInsets.safeDrawing.getTop(LocalDensity.current).toFloat()
     val brushes = remember(style, depth) {
         Decision.entries.associateWith { edge ->
             val color = style.feedback(edge)
@@ -169,13 +173,15 @@ fun EdgeDust(motion: CardMotion, modifier: Modifier) {
     }
     var tick by remember { mutableIntStateOf(0) }
     val emitting by remember(motion) { derivedStateOf { motion.emit != null && motion.progress > 0f } }
-    LaunchedEffect(motion, emitting) {
+    LaunchedEffect(motion, emitting, reducedMotion) {
+        if (reducedMotion) motion.takeGoldAccent()
         var last = 0L
-        while ((motion.emit != null && motion.progress > 0f) || pool.alive || glow.visible) {
+        while ((!reducedMotion && motion.emit != null && motion.progress > 0f) || pool.alive || glow.visible) {
             withFrameMillis { now ->
                 val dt = if (last == 0L) 16f else (now - last).toFloat().coerceAtMost(80f)
-                pool.frame(dt, motion.emit, motion.progress)
-                glow.frame(dt, if (motion.dragging) motion.emit else null, motion.progress)
+                val edge = if (reducedMotion) null else motion.emit
+                pool.frame(dt, edge, motion.progress, motion.takeGoldAccent())
+                glow.frame(dt, if (motion.dragging) edge else null, motion.progress)
                 last = now
                 tick++
             }
@@ -184,8 +190,17 @@ fun EdgeDust(motion: CardMotion, modifier: Modifier) {
     Canvas(modifier) {
         @Suppress("UNUSED_EXPRESSION")
         tick
-        // Extend only the soft light behind the transparent status bar.
-        if (glow.visible) clipRect(top = -topInset) {
+        if (reducedMotion) {
+            // A stationary rule retains direction and threshold feedback without a frame loop.
+            motion.emit?.let { edge ->
+                val line = 2f * density
+                val top = edge == Decision.FAVORITE
+                val x = if (edge == Decision.KEEP) size.width - line else 0f
+                val extent = if (top) Size(size.width, line) else Size(line, size.height)
+                drawRect(style.feedback(edge), Offset(x, 0f), extent, alpha = motion.progress)
+            }
+        }
+        if (glow.visible) {
             for (edge in Decision.entries) {
                 val intensity = glow[edge]
                 if (intensity <= 0f) continue
@@ -193,10 +208,10 @@ fun EdgeDust(motion: CardMotion, modifier: Modifier) {
                 val origin = when (edge) {
                     Decision.REMOVE -> Offset(0f, size.height * .48f)
                     Decision.KEEP -> Offset(size.width, size.height * .48f)
-                    Decision.FAVORITE -> Offset(size.width / 2, -topInset)
+                    Decision.FAVORITE -> Offset(size.width / 2, 0f)
                 }
-                val sx = if (top) size.width * .48f / depth else 1f
-                val sy = if (top) 1f + topInset / depth else size.height * .39f / depth
+                val sx = if (top) size.width * .48f / depth else style.gap.toPx() / depth
+                val sy = if (top) .65f else size.height * .39f / depth
                 withTransform({
                     translate(origin.x, origin.y)
                     scale(sx, sy, Offset.Zero)

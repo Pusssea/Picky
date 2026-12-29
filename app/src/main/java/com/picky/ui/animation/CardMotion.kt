@@ -41,11 +41,19 @@ class CardMotion(private val scope: CoroutineScope, private val haptic: () -> Un
     val dragging: Boolean get() = drag != null
     private val velocity = VelocityTracker()
     private var lastEvent = 0L
+    private var goldAccent = false
+
+    internal fun takeGoldAccent(): Boolean {
+        val pending = goldAccent
+        goldAccent = false
+        return pending
+    }
 
     fun begin(density: Float) {
         if (busy || bounds == IntSize.Zero) return
         busy = true
         rawOffset = Offset.Zero
+        goldAccent = false
         drag = SwipeRules(bounds.width.toFloat(), bounds.height.toFloat(), density)
         velocity.resetTracking()
     }
@@ -55,7 +63,11 @@ class CardMotion(private val scope: CoroutineScope, private val haptic: () -> Un
         velocity.addPosition(time, position)
         lastEvent = time
         rawOffset += change
-        if (rules.move(rawOffset.x, rawOffset.y)) haptic()
+        if (rules.move(rawOffset.x, rawOffset.y)) {
+            goldAccent = rules.direction == Decision.FAVORITE
+            haptic()
+        }
+        if (rules.direction != Decision.FAVORITE || rules.progress < 1f) goldAccent = false
         visualOffset = DragPhysics.visual(rawOffset, rules.verticalThreshold)
         progress = rules.progress
         emit = rules.direction
@@ -70,6 +82,7 @@ class CardMotion(private val scope: CoroutineScope, private val haptic: () -> Un
         val vy = if (recent) speed.y else 0f
         val action = if (cancelled) null else rules.release(vx, vy)
         if (action == null) {
+            goldAccent = false
             emit = null
             scope.launch { settle() }
         } else {

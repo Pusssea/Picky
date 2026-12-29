@@ -48,4 +48,20 @@ class EdgeGlowTest {
         slow.frame(16f, FAVORITE, 1f)
         assertTrue(slow.alive)
     }
+
+    @Test fun oneAccentSharesTheRawThresholdEventAndDoesNotGrowThePool() {
+        val rules = com.picky.ui.gesture.SwipeRules(720f, 1040f, 2f)
+        val pool = DustPool()
+        val plain = DustPool()
+        for (y in listOf(-220f, -240f, -270f, -160f, -250f)) {
+            val crossed = rules.move(0f, y)
+            pool.frame(16f, rules.direction, rules.progress, crossed)
+            plain.frame(16f, rules.direction, rules.progress)
+        }
+        assertEquals(5, pool.liveCount(FAVORITE) - plain.liveCount(FAVORITE))
+        repeat(100) {
+            pool.frame(16f, FAVORITE, 1f)
+            assertTrue(pool.liveCount(FAVORITE) <= com.picky.ui.gesture.MotionSpec.dustCount)
+        }
+    }
 }

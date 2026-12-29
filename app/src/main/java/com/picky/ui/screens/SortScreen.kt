@@ -47,6 +47,7 @@ fun SortScreen(
     val next = deck.upcoming.getOrNull(1)
     val last = deck.previous
     val view = LocalView.current
+    val reducedMotion = rememberReducedMotion()
     val scope = key(top?.key, next?.key, last?.first?.key) { rememberCoroutineScope() }
     val motion = remember(scope) {
         CardMotion(scope) { view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK) }
@@ -94,13 +95,13 @@ fun SortScreen(
                                 if (front) {
                                     translationX = motion.visualOffset.x
                                     translationY = motion.visualOffset.y
-                                    rotationZ = motion.angle
+                                    rotationZ = if (reducedMotion) 0f else motion.angle
                                 } else if (under) {
                                     val progress = motion.progress
                                     val lift = PhotoLift.fraction(progress)
-                                    scaleX = PhotoLift.scale(lift)
+                                    scaleX = if (reducedMotion) 1f else PhotoLift.scale(lift)
                                     scaleY = scaleX
-                                    translationY = PhotoLift.offsetDp(lift).dp.toPx()
+                                    translationY = if (reducedMotion) 0f else PhotoLift.offsetDp(lift).dp.toPx()
                                     compositingStrategy = CompositingStrategy.ModulateAlpha
                                     alpha = PhotoLift.visibleAlpha(progress, lift)
                                 } else alpha = 0f
@@ -121,6 +122,8 @@ fun SortScreen(
                         }
                     }
                 }
+                // The measured photo viewport excludes the entire toolbar and action row.
+                EdgeDust(motion, reducedMotion, Modifier.matchParentSize().zIndex(3f))
             }
             if (top != null) {
                 Row(
@@ -152,7 +155,6 @@ fun SortScreen(
                 }
             }
         }
-        EdgeDust(motion, Modifier.matchParentSize())
     }
 }
 

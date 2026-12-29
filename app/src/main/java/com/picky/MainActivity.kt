@@ -20,7 +20,7 @@ class MainActivity : ComponentActivity() {
             PickyTheme {
                 Surface(Modifier.fillMaxSize()) {
                     Box(Modifier.safeDrawingPadding(), contentAlignment = Alignment.Center) {
-                        com.picky.ui.components.Wordmark()
+                        Demo()
                     }
                 }
             }

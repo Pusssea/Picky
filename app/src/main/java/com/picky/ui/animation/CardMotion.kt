@@ -1,0 +1,143 @@
+package com.picky.ui.animation
+
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.unit.IntSize
+import com.picky.domain.Decision
+import com.picky.ui.gesture.MotionSpec as Spec
+import com.picky.ui.gesture.SwipeRules
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
+import kotlin.math.abs
+import kotlin.math.max
+
+@Stable
+class CardMotion(private val scope: CoroutineScope, private val haptic: () -> Unit) {
+    var bounds = IntSize.Zero
+    var offset by mutableStateOf(Offset.Zero)
+        private set
+    var progress by mutableFloatStateOf(0f)
+        private set
+    var emit by mutableStateOf<Decision?>(null)
+        private set
+    var busy by mutableStateOf(false)
+        private set
+    var undoing by mutableStateOf(false)
+        private set
+    private var horizontal by mutableStateOf(false)
+    val angle: Float get() = if (!horizontal) 0f else
+        (offset.x / max(1f, bounds.width * .72f)).coerceIn(-1f, 1f) * Spec.rotation
+
+    private var drag: SwipeRules? = null
+    private val velocity = VelocityTracker()
+    private var lastEvent = 0L
+
+    fun begin(density: Float) {
+        if (busy || bounds == IntSize.Zero) return
+        busy = true
+        drag = SwipeRules(bounds.width.toFloat(), bounds.height.toFloat(), density)
+        velocity.resetTracking()
+    }
+
+    fun move(change: Offset, position: Offset, time: Long) {
+        val rules = drag ?: return
+        velocity.addPosition(time, position)
+        lastEvent = time
+        offset += change
+        if (rules.move(offset.x, offset.y)) haptic()
+        progress = rules.progress
+        emit = rules.direction
+        horizontal = emit == Decision.REMOVE || emit == Decision.KEEP
+    }
+
+    fun end(cancelled: Boolean, commit: (Decision) -> Unit) {
+        val rules = drag ?: return
+        drag = null
+        val speed = velocity.calculateVelocity()
+        val recent = android.os.SystemClock.uptimeMillis() - lastEvent < 100
+        val vx = if (recent) speed.x else 0f
+        val vy = if (recent) speed.y else 0f
+        val action = if (cancelled) null else rules.release(vx, vy)
+        if (action == null) {
+            emit = null
+            scope.launch { settle() }
+        } else fly(action, if (action == Decision.FAVORITE) abs(vy) else abs(vx), commit)
+    }
+
+    private fun exit(action: Decision): Offset {
+        val width = bounds.width * Spec.exitFactor
+        val height = bounds.height * Spec.exitFactor
+        return when (action) {
+            Decision.FAVORITE -> Offset(offset.x * 1.15f, -max(height, abs(offset.y) + 1f))
+            Decision.KEEP -> Offset(max(width, offset.x + 1f), offset.y * 1.15f)
+            Decision.REMOVE -> Offset(-max(width, -offset.x + 1f), offset.y * 1.15f)
+        }
+    }
+
+    fun choose(action: Decision, commit: (Decision) -> Unit) {
+        if (busy || bounds == IntSize.Zero) return
+        busy = true
+        haptic()
+        fly(action, 0f, commit)
+    }
+
+    private fun fly(action: Decision, speed: Float, commit: (Decision) -> Unit) {
+        val from = offset
+        val target = exit(action)
+        val start = progress
+        val remaining = (target - from).getDistance()
+        val duration = (1000f * remaining / max(1f, speed + remaining * 3.7f))
+            .toInt().coerceIn(Spec.minFlightMs, Spec.maxFlightMs)
+        horizontal = action != Decision.FAVORITE
+        emit = action
+        scope.launch {
+            Animatable(0f).animateTo(1f, tween(duration, easing = FastOutLinearInEasing)) {
+                offset = from + (target - from) * value
+                progress = (start + value * 3f).coerceAtMost(1f)
+                if (value > .58f) emit = null
+            }
+            commit(action)
+        }
+    }
+
+    fun undo(action: Decision, commit: () -> Unit) {
+        if (busy || bounds == IntSize.Zero) return
+        busy = true
+        horizontal = action != Decision.FAVORITE
+        offset = exit(action)
+        progress = 1f
+        undoing = true
+        scope.launch {
+            settle()
+            commit()
+        }
+    }
+
+    private suspend fun settle() {
+        val from = offset
+        val start = progress
+        Animatable(1f).animateTo(0f, spring(Spec.springDamping, Spec.springStiffness)) {
+            offset = from * value
+            progress = (start * value).coerceIn(0f, 1f)
+        }
+        if (!undoing) busy = false
+    }
+}
+
+fun Modifier.swipe(motion: CardMotion, enabled: Boolean, commit: (Decision) -> Unit): Modifier =
+    pointerInput(motion, enabled) {
+        if (!enabled) return@pointerInput
+        detectDragGestures(
+            onDragStart = { motion.begin(density) },
+            onDragCancel = { motion.end(true, commit) },
+            onDragEnd = { motion.end(false, commit) }
+        ) { change, delta ->
+            change.consume()
+            motion.move(delta, change.position, change.uptimeMillis)
+        }
+    }

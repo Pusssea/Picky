@@ -8,7 +8,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import com.picky.domain.Decision
 import com.picky.ui.gesture.MotionSpec as Spec
 import com.picky.ui.theme.Editorial
-import com.picky.ui.theme.Style
+import com.picky.ui.theme.LocalStyle
 import kotlin.math.min
 import kotlin.random.Random
 
@@ -91,7 +91,7 @@ private class Pool {
 
 @Composable
 fun EdgeDust(motion: CardMotion, modifier: Modifier) {
-    val style = Style.current
+    val style = LocalStyle.current
     val pool = remember { Pool() }
     var tick by remember { mutableIntStateOf(0) }
     val emitting by remember(motion) { derivedStateOf { motion.emit != null } }

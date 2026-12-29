@@ -31,7 +31,7 @@ class CardMotion(private val scope: CoroutineScope, private val haptic: () -> Un
         private set
     private var horizontal by mutableStateOf(false)
     val angle: Float get() = if (!horizontal) 0f else
-        (offset.x / max(1f, bounds.width * .72f)).coerceIn(-1f, 1f) * Spec.rotation
+        (offset.x / max(1f, bounds.width * Spec.tiltReach)).coerceIn(-1f, 1f) * Spec.rotation
 
     private var drag: SwipeRules? = null
     private val velocity = VelocityTracker()
@@ -59,23 +59,27 @@ class CardMotion(private val scope: CoroutineScope, private val haptic: () -> Un
         val rules = drag ?: return
         drag = null
         val speed = velocity.calculateVelocity()
-        val recent = android.os.SystemClock.uptimeMillis() - lastEvent < 100
+        val recent = android.os.SystemClock.uptimeMillis() - lastEvent < Spec.speedWindowMs
         val vx = if (recent) speed.x else 0f
         val vy = if (recent) speed.y else 0f
         val action = if (cancelled) null else rules.release(vx, vy)
         if (action == null) {
             emit = null
             scope.launch { settle() }
-        } else fly(action, if (action == Decision.FAVORITE) abs(vy) else abs(vx), commit)
+        } else fly(action, when (action) {
+            Decision.KEEP -> vx.coerceAtLeast(0f)
+            Decision.REMOVE -> (-vx).coerceAtLeast(0f)
+            Decision.FAVORITE -> (-vy).coerceAtLeast(0f)
+        }, commit)
     }
 
     private fun exit(action: Decision): Offset {
         val width = bounds.width * Spec.exitFactor
         val height = bounds.height * Spec.exitFactor
         return when (action) {
-            Decision.FAVORITE -> Offset(offset.x * 1.15f, -max(height, abs(offset.y) + 1f))
-            Decision.KEEP -> Offset(max(width, offset.x + 1f), offset.y * 1.15f)
-            Decision.REMOVE -> Offset(-max(width, -offset.x + 1f), offset.y * 1.15f)
+            Decision.FAVORITE -> Offset(offset.x * Spec.crossDrift, -max(height, abs(offset.y) + 1f))
+            Decision.KEEP -> Offset(max(width, offset.x + 1f), offset.y * Spec.crossDrift)
+            Decision.REMOVE -> Offset(-max(width, -offset.x + 1f), offset.y * Spec.crossDrift)
         }
     }
 
@@ -95,11 +99,14 @@ class CardMotion(private val scope: CoroutineScope, private val haptic: () -> Un
             .toInt().coerceIn(Spec.minFlightMs, Spec.maxFlightMs)
         horizontal = action != Decision.FAVORITE
         emit = action
+        // Match initial slope to the outgoing velocity rather than stopping at release.
+        val slope = (speed * duration / (1000f * remaining.coerceAtLeast(1f))).coerceIn(0f, 2.4f)
+        val easing = CubicBezierEasing(.25f, .25f * slope, .64f, .56f)
         scope.launch {
-            Animatable(0f).animateTo(1f, tween(duration, easing = FastOutLinearInEasing)) {
+            Animatable(0f).animateTo(1f, tween(duration, easing = easing)) {
                 offset = from + (target - from) * value
-                progress = (start + value * 3f).coerceAtMost(1f)
-                if (value > .58f) emit = null
+                progress = (start + value * Spec.liftRate).coerceAtMost(1f)
+                if (value > Spec.stopEmission) emit = null
             }
             commit(action)
         }

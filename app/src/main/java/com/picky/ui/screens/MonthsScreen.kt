@@ -16,7 +16,7 @@ import androidx.compose.ui.unit.*
 import coil.compose.AsyncImage
 import com.picky.domain.*
 import com.picky.ui.components.*
-import com.picky.ui.theme.Style
+import com.picky.ui.theme.LocalStyle
 
 private fun monthText(key: Int) = "${key / 100} 年 ${key % 100} 月"
 
@@ -25,7 +25,7 @@ fun MonthsScreen(
     album: Album, partial: Boolean, request: () -> Unit,
     resume: Deck?, continueSort: () -> Unit, start: (MonthRange) -> Unit
 ) {
-    val s = Style.current
+    val s = LocalStyle.current
     var selected by rememberSaveable { mutableStateOf<Int?>(null) }
     var from by rememberSaveable { mutableStateOf<Int?>(null) }
     var to by rememberSaveable { mutableStateOf<Int?>(null) }
@@ -109,7 +109,7 @@ fun MonthsScreen(
 @Composable
 private fun MonthCell(month: Int, photos: List<Photo>, range: MonthRange?, thumb: Dp,
                       modifier: Modifier, onClick: () -> Unit) {
-    val s = Style.current
+    val s = LocalStyle.current
     val enabled = photos.isNotEmpty()
     val picked = range != null && month in range && enabled
     val edge = picked && (range?.all == true || month == range?.start || month == range?.end)
@@ -139,4 +139,3 @@ private fun MonthCell(month: Int, photos: List<Photo>, range: MonthRange?, thumb
         }
     }
 }
-

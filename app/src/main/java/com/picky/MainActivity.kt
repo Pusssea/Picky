@@ -90,12 +90,12 @@ private fun PickyApp(model: PickyModel = viewModel()) {
     BackHandler(model.sorting) { back() }
     when {
         model.access == Access.NONE -> Column(
-            Modifier.padding(Style.current.margin), horizontalAlignment = Alignment.CenterHorizontally
+            Modifier.padding(LocalStyle.current.margin), horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Wordmark()
-            Spacer(Modifier.height(Style.current.margin))
+            Spacer(Modifier.height(LocalStyle.current.margin))
             Text("选择允许整理的照片，所有操作都在本机完成。")
-            Spacer(Modifier.height(Style.current.margin))
+            Spacer(Modifier.height(LocalStyle.current.margin))
             PrimaryAction("允许访问照片", onClick = request)
             TextButton(onClick = {
                 context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
@@ -117,4 +117,3 @@ private fun PickyApp(model: PickyModel = viewModel()) {
         }
     }
 }
-

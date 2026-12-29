@@ -49,15 +49,14 @@ class PickyIcons(
     val back: ImageVector = Icons.AutoMirrored.Outlined.ArrowBack,
     val trash: ImageVector = Icons.Outlined.Delete,
     val favorite: ImageVector = Icons.Outlined.Star,
-    val keep: ImageVector = Icons.Outlined.Check,
-    val close: ImageVector = Icons.Outlined.Close
+    val keep: ImageVector = Icons.Outlined.Check
 )
 
-val Style = staticCompositionLocalOf { Editorial() }
+val LocalStyle = staticCompositionLocalOf { Editorial() }
 
 @Composable
 fun PickyTheme(style: Editorial = remember { Editorial() }, content: @Composable () -> Unit) {
-    CompositionLocalProvider(Style provides style) {
+    CompositionLocalProvider(LocalStyle provides style) {
         with(style) {
             MaterialTheme(
                 colorScheme = lightColorScheme(

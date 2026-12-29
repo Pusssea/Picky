@@ -18,7 +18,13 @@ object MotionSpec {
     const val liftDp = 20f
     const val scaleGap = .07f
     const val alphaGap = .30f
+    const val revealBy = .54f
     const val shade = .15f
+    const val tiltReach = .72f
+    const val speedWindowMs = 100L
+    const val crossDrift = 1.15f
+    const val stopEmission = .58f
+    const val liftRate = 3f
     const val exitFactor = 1.32f
     const val dustLifeMin = 250
     const val dustLifeMax = 650

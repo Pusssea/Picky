@@ -4,6 +4,8 @@
     <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED"/>
     <application
         android:allowBackup="false"
+        android:fullBackupContent="false"
+        android:dataExtractionRules="@xml/backup_rules"
         android:icon="@drawable/picky"
         android:label="Picky"
         android:theme="@style/AppTheme">
@@ -15,4 +17,3 @@
         </activity>
     </application>
 </manifest>
-

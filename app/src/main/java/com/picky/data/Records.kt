@@ -12,14 +12,19 @@ val Context.preferences by preferencesDataStore("picky")
 val resumeSort = booleanPreferencesKey("resume_sort")
 
 /** Single writer owned by PickyModel. A swipe touches one ordered row and one queue row. */
-class Records(context: Context) : SQLiteOpenHelper(context, "picky.db", null, 1) {
+class Records(context: Context) : SQLiteOpenHelper(context, "picky.db", null, 2) {
     override fun onCreate(db: SQLiteDatabase) {
-        db.execSQL("CREATE TABLE deck (position INTEGER PRIMARY KEY, photo TEXT UNIQUE, direction TEXT, prior TEXT)")
+        db.execSQL("CREATE TABLE deck (position INTEGER PRIMARY KEY, photo TEXT UNIQUE, direction TEXT, prior TEXT, decided INTEGER UNIQUE)")
         db.execSQL("CREATE TABLE marks (photo TEXT PRIMARY KEY, kind TEXT NOT NULL)")
     }
 
-    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) =
-        error("No schema migration from $oldVersion to $newVersion")
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        if (oldVersion < 2) {
+            db.execSQL("ALTER TABLE deck ADD COLUMN decided INTEGER")
+            db.execSQL("UPDATE deck SET decided=position WHERE direction IS NOT NULL")
+            db.execSQL("CREATE UNIQUE INDEX deck_decided ON deck(decided)")
+        }
+    }
 
     fun start(photos: List<Photo>) = writableDatabase.transaction {
         execSQL("DELETE FROM deck")
@@ -34,7 +39,7 @@ class Records(context: Context) : SQLiteOpenHelper(context, "picky.db", null, 1)
     fun read(album: Album): Session {
         val visible = album.photos.associateBy { it.key }
         val session = Session()
-        readableDatabase.rawQuery("SELECT photo, direction, prior FROM deck ORDER BY position", null).use {
+        readableDatabase.rawQuery("SELECT photo, direction, prior FROM deck ORDER BY decided, position", null).use {
             while (it.moveToNext()) {
                 val photo = visible[it.getString(0)] ?: continue
                 if (it.isNull(1)) session.remaining.addLast(photo)
@@ -58,13 +63,14 @@ class Records(context: Context) : SQLiteOpenHelper(context, "picky.db", null, 1)
     }
 
     fun decide(step: Step) = writableDatabase.transaction {
-        execSQL("UPDATE deck SET direction=?,prior=? WHERE photo=?",
+        // After access changes, cards may be processed out of their original order.
+        execSQL("UPDATE deck SET direction=?,prior=?,decided=(SELECT COALESCE(MAX(decided),0)+1 FROM deck) WHERE photo=?",
             arrayOf(step.direction.name, step.before?.name, step.photo.key))
         writeMark(step.photo.key, step.direction)
     }
 
     fun rewind(step: Step) = writableDatabase.transaction {
-        execSQL("UPDATE deck SET direction=NULL,prior=NULL WHERE photo=?", arrayOf(step.photo.key))
+        execSQL("UPDATE deck SET direction=NULL,prior=NULL,decided=NULL WHERE photo=?", arrayOf(step.photo.key))
         writeMark(step.photo.key, step.before)
     }
 

@@ -21,7 +21,7 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.picky.domain.*
 import com.picky.ui.components.*
-import com.picky.ui.theme.Style
+import com.picky.ui.theme.LocalStyle
 import kotlinx.coroutines.launch
 
 private const val BatchSize = 200
@@ -30,10 +30,10 @@ private const val BatchSize = 200
 @Composable
 fun rememberTrashRequest(confirmed: (List<String>) -> Unit): (List<Photo>) -> Unit {
     val context = LocalContext.current
-    var pending by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
+    var pending by rememberSaveable { mutableStateOf<List<String>>(emptyList()) }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) {
         if (it.resultCode == Activity.RESULT_OK && pending.isNotEmpty()) confirmed(pending)
-        pending = arrayListOf()
+        pending = emptyList()
     }
     return { photos ->
         if (pending.isEmpty() && photos.isNotEmpty()) {
@@ -43,7 +43,7 @@ fun rememberTrashRequest(confirmed: (List<String>) -> Unit): (List<Photo>) -> Un
                 pending = ArrayList(photos.map { it.key })
                 launcher.launch(IntentSenderRequest.Builder(intent.intentSender).build())
             } catch (_: Exception) {
-                pending = arrayListOf()
+                pending = emptyList()
                 android.widget.Toast.makeText(context, "无法打开系统回收站，待删除记录已保留",
                     android.widget.Toast.LENGTH_LONG).show()
             }
@@ -56,7 +56,7 @@ fun ReviewScreen(
     kind: Decision, photos: List<Photo>, deck: Deck,
     show: (Decision?) -> Unit, change: (Photo, Decision?) -> Unit, trash: (List<Photo>) -> Unit
 ) {
-    val s = Style.current
+    val s = LocalStyle.current
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
     val removing = kind == Decision.REMOVE
@@ -122,12 +122,12 @@ fun ReviewScreen(
                     } else {
                         val count = minOf(photos.size, BatchSize)
                         val batch = if (count < photos.size) "前 " else ""
-                        PrimaryAction("将$batch$count 张移入系统回收站", color = s.accent) { confirm = true }
+                        PrimaryAction("将 $batch$count 张移入系统回收站", color = s.accent) { confirm = true }
                     }
                 }
             }
         }
-        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
+        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = 84.dp))
     }
     if (confirm) {
         val batch = photos.take(BatchSize)

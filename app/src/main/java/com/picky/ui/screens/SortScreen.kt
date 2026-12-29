@@ -11,6 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -25,7 +26,7 @@ import com.picky.domain.*
 import com.picky.ui.animation.*
 import com.picky.ui.components.*
 import com.picky.ui.gesture.MotionSpec as Spec
-import com.picky.ui.theme.Style
+import com.picky.ui.theme.LocalStyle
 
 data class Deck(
     val upcoming: List<Photo>,
@@ -43,17 +44,17 @@ fun SortScreen(
     deck: Deck, back: () -> Unit, queue: (Decision) -> Unit,
     choose: (Decision) -> Unit, undo: () -> Unit
 ) {
-    val s = Style.current
+    val s = LocalStyle.current
     val top = deck.upcoming.firstOrNull()
     val next = deck.upcoming.getOrNull(1)
     val last = deck.previous
     val view = LocalView.current
-    val scope = key(top?.id, last?.first?.id) { rememberCoroutineScope() }
+    val scope = key(top?.key, next?.key, last?.first?.key) { rememberCoroutineScope() }
     val motion = remember(scope) {
         CardMotion(scope) { view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK) }
     }
-    val states = remember { mutableStateMapOf<Long, Load>() }
-    val ready = top != null && states[top.id] != null && (next == null || states[next.id] != null)
+    val states = remember { mutableStateMapOf<String, Load>() }
+    val ready = top != null && states[top.key] != null && (next == null || states[next.key] != null)
     val active = ready && !motion.busy
     val action by rememberUpdatedState(choose)
     Box(Modifier.fillMaxSize()) {
@@ -72,19 +73,20 @@ fun SortScreen(
                     }
                 }
                 Tool(s.icons.undo, "撤销", last != null && !motion.busy &&
-                    states[last.first.id] != null) {
+                    states[last.first.key] != null) {
                     last?.let { motion.undo(it.second, undo) }
                 }
             }
 
             Box(Modifier.weight(1f).fillMaxWidth().clip(androidx.compose.ui.graphics.RectangleShape)
-                .onSizeChanged { motion.bounds = it }.swipe(motion, ready) { action(it) }) {
+                .onSizeChanged { motion.bounds = it }.swipe(motion, ready && states[top.key] == Load.READY) { action(it) }) {
                 if (top == null) Notice("已整理 ${deck.done} 张", "返回月份", back)
                 val photos = deck.upcoming + listOfNotNull(last?.first)
-                for (photo in photos) key(photo.id) {
+                for (photo in photos) key(photo.key) {
+                    var ratio by remember { mutableFloatStateOf(0f) }
                     val front = if (motion.undoing) photo == last?.first else photo == top
                     val under = if (motion.undoing) photo == top else photo == next
-                    DisposableEffect(photo.id) { onDispose { states.remove(photo.id) } }
+                    DisposableEffect(photo.key) { onDispose { states.remove(photo.key) } }
                     Box(
                         Modifier.matchParentSize().zIndex(if (front) 2f else if (under) 1f else 0f)
                             .graphicsLayer {
@@ -97,24 +99,33 @@ fun SortScreen(
                                     scaleX = 1f - Spec.scaleGap * remaining
                                     scaleY = scaleX
                                     translationY = Spec.liftDp.dp.toPx() * remaining
-                                    alpha = 1f - Spec.alphaGap * remaining
+                                    // Outside the front photo, reveal progressively to avoid showing
+                                    // a different aspect ratio through the letterbox at rest.
+                                    compositingStrategy = CompositingStrategy.ModulateAlpha
+                                    alpha = (1f - Spec.alphaGap * remaining) *
+                                        (motion.progress / Spec.revealBy).coerceAtMost(1f)
                                 } else alpha = 0f
-                            }
-                            .background(s.paper)
-                            .drawWithContent {
-                                drawContent()
-                                if (under) drawRect(Color.Black, alpha = Spec.shade * (1f - motion.progress))
                             },
                         contentAlignment = Alignment.Center
                     ) {
                         AsyncImage(
                             model = photo.uri, contentDescription = if (front) "当前照片" else null,
                             contentScale = ContentScale.Fit,
-                            modifier = Modifier.fillMaxSize().padding(horizontal = s.gap).clip(s.corners),
-                            onSuccess = { states[photo.id] = Load.READY },
-                            onError = { states[photo.id] = Load.FAILED }
+                            modifier = Modifier.padding(horizontal = s.gap)
+                                .then(if (ratio > 0f) Modifier.aspectRatio(ratio) else Modifier.fillMaxSize())
+                                .clip(s.corners)
+                                .drawWithContent {
+                                    drawContent()
+                                    if (under) drawRect(Color.Black, alpha = Spec.shade * (1f - motion.progress))
+                                },
+                            onSuccess = {
+                                val size = it.painter.intrinsicSize
+                                if (size.height > 0) ratio = size.width / size.height
+                                states[photo.key] = Load.READY
+                            },
+                            onError = { states[photo.key] = Load.FAILED }
                         )
-                        if (front) when (states[photo.id]) {
+                        if (front) when (states[photo.key]) {
                             null -> CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
                             Load.FAILED -> Notice("照片不可用", "跳过") {
                                 if (active) motion.choose(Decision.KEEP, action)
@@ -130,7 +141,7 @@ fun SortScreen(
                     horizontalArrangement = Arrangement.SpaceEvenly,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    val enabled = active && states[top.id] == Load.READY
+                    val enabled = active && states[top.key] == Load.READY
                     ActionDisk(s.icons.trash, "加入待删除", s.remove, enabled) {
                         motion.choose(Decision.REMOVE, action)
                     }
@@ -141,7 +152,7 @@ fun SortScreen(
                         motion.choose(Decision.KEEP, action)
                     }
                 }
-            }
+            } else Spacer(Modifier.height(66.dp + s.gap * 2))
             HorizontalDivider(Modifier.padding(horizontal = s.margin))
             Row(Modifier.fillMaxWidth().heightIn(min = 54.dp), verticalAlignment = Alignment.CenterVertically) {
                 TextButton({ queue(Decision.REMOVE) }, Modifier.weight(1f), enabled = !motion.busy) {

@@ -11,11 +11,11 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
-import com.picky.ui.theme.Style
+import com.picky.ui.theme.LocalStyle
 
 @Composable
 fun Wordmark() {
-    val style = Style.current
+    val style = LocalStyle.current
     Text(buildAnnotatedString {
         append("Picky")
         withStyle(SpanStyle(color = style.accent)) { append(".") }
@@ -25,7 +25,7 @@ fun Wordmark() {
 @Composable
 fun Tool(
     icon: ImageVector, name: String, enabled: Boolean = true,
-    tint: Color = Style.current.ink, onClick: () -> Unit
+    tint: Color = LocalStyle.current.ink, onClick: () -> Unit
 ) {
     IconButton(onClick = onClick, enabled = enabled, modifier = Modifier.size(48.dp)) {
         Icon(icon, name, tint = if (enabled) tint else tint.copy(alpha = .27f))
@@ -34,9 +34,9 @@ fun Tool(
 
 @Composable
 fun PrimaryAction(
-    text: String, enabled: Boolean = true, color: Color = Style.current.ink, onClick: () -> Unit
+    text: String, enabled: Boolean = true, color: Color = LocalStyle.current.ink, onClick: () -> Unit
 ) {
-    val style = Style.current
+    val style = LocalStyle.current
     Button(
         onClick = onClick, enabled = enabled, shape = style.corners,
         modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
@@ -50,11 +50,11 @@ fun PrimaryAction(
 @Composable
 fun Notice(message: String, action: String? = null, onClick: () -> Unit = {}) {
     Column(
-        Modifier.fillMaxSize().padding(Style.current.margin),
+        Modifier.fillMaxSize().padding(LocalStyle.current.margin),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text(message, color = Style.current.muted)
+        Text(message, color = LocalStyle.current.muted)
         if (action != null) TextButton(onClick = onClick) { Text(action) }
     }
 }

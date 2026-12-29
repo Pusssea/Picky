@@ -39,4 +39,14 @@ class SwipeTest {
         swipe.move(0f, -120f)
         assertEquals(FAVORITE, swipe.release(0f, -5000f))
     }
+
+    @Test fun lastSampleCanCompleteOrReverseASparseDrag() {
+        val rules = SwipeRules(720f, 1040f, 2f)
+        assertFalse(rules.move(-197.4f, -12.1f))
+        assertNull(rules.release(0f, 0f))
+        assertTrue(rules.move(-310f, -19.1f))
+        assertEquals(REMOVE, rules.release(0f, 0f))
+        assertFalse(rules.move(4f, 0f))
+        assertNull(rules.release(0f, 0f))
+    }
 }

@@ -1,11 +1,15 @@
 package com.picky.ui.animation
 
 import androidx.compose.animation.core.*
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.awaitDragOrCancellation
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitTouchSlopOrCancellation
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.unit.IntSize
 import com.picky.domain.Decision
@@ -140,12 +144,33 @@ class CardMotion(private val scope: CoroutineScope, private val haptic: () -> Un
 fun Modifier.swipe(motion: CardMotion, enabled: Boolean, commit: (Decision) -> Unit): Modifier =
     pointerInput(motion, enabled) {
         if (!enabled) return@pointerInput
-        detectDragGestures(
-            onDragStart = { motion.begin(density) },
-            onDragCancel = { motion.end(true, commit) },
-            onDragEnd = { motion.end(false, commit) }
-        ) { change, delta ->
-            change.consume()
-            motion.move(delta, change.position, change.uptimeMillis)
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false)
+            val start = awaitTouchSlopOrCancellation(down.id) { change, beyondSlop ->
+                change.consume()
+                motion.begin(density)
+                motion.move(beyondSlop, change.position, change.uptimeMillis)
+            } ?: return@awaitEachGesture
+
+            var pointer = start.id
+            while (true) {
+                val change = awaitDragOrCancellation(pointer)
+                if (change == null) {
+                    motion.end(true, commit)
+                    break
+                }
+                // UP can carry the final part of a drag even when MOVE events are sparse.
+                // Apply only the remaining delta, preserving slop and pointer handoffs.
+                val delta = change.positionChange()
+                if (delta != Offset.Zero) {
+                    motion.move(delta, change.position, change.uptimeMillis)
+                }
+                if (!change.pressed) {
+                    motion.end(false, commit)
+                    break
+                }
+                change.consume()
+                pointer = change.id
+            }
         }
     }

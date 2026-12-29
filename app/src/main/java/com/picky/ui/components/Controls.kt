@@ -1,0 +1,60 @@
+package com.picky.ui.components
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.dp
+import com.picky.ui.theme.Style
+
+@Composable
+fun Wordmark() {
+    val style = Style.current
+    Text(buildAnnotatedString {
+        append("Picky")
+        withStyle(SpanStyle(color = style.accent)) { append(".") }
+    }, style = style.type.displayMedium)
+}
+
+@Composable
+fun Tool(
+    icon: ImageVector, name: String, enabled: Boolean = true,
+    tint: Color = Style.current.ink, onClick: () -> Unit
+) {
+    IconButton(onClick = onClick, enabled = enabled, modifier = Modifier.size(48.dp)) {
+        Icon(icon, name, tint = if (enabled) tint else tint.copy(alpha = .27f))
+    }
+}
+
+@Composable
+fun PrimaryAction(
+    text: String, enabled: Boolean = true, color: Color = Style.current.ink, onClick: () -> Unit
+) {
+    val style = Style.current
+    Button(
+        onClick = onClick, enabled = enabled, shape = style.corners,
+        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+        colors = ButtonDefaults.buttonColors(containerColor = color, contentColor = style.paper),
+        elevation = ButtonDefaults.buttonElevation(defaultElevation = style.elevation)
+    ) {
+        Text(text, style = style.type.labelLarge)
+    }
+}
+
+@Composable
+fun Notice(message: String, action: String? = null, onClick: () -> Unit = {}) {
+    Column(
+        Modifier.fillMaxSize().padding(Style.current.margin),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(message, color = Style.current.muted)
+        if (action != null) TextButton(onClick = onClick) { Text(action) }
+    }
+}

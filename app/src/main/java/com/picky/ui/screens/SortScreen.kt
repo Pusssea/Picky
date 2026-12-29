@@ -56,8 +56,8 @@ fun SortScreen(
     val ready = top != null && states[top.key] != null && (next == null || states[next.key] != null)
     val active = ready && !motion.busy
     val action by rememberUpdatedState(choose)
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        val compact = maxHeight < 420.dp
+    Box(Modifier.fillMaxSize()) {
+        val compact = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < 420
         val actionPadding = if (compact) 2.dp else s.gap
         val disk = if (compact) s.touchMin else s.actionSize
         Column(Modifier.fillMaxSize()) {

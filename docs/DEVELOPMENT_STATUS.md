@@ -1,5 +1,15 @@
 # Picky V0.2 开发记录
 
+## 批次 09 · 设计规范、动效契约与审查 Skill
+
+起点 a67dd12，规范提交 a5b9e2f。仅文档与项目 Skill，应用源码仍为 c5ad7bb，versionName 0.1。最近成功构建沿用批次 08 最终修正版，assembleDebug、19 项单测与 lintDebug 通过。本批未重建，实装 delivery/v02-b08/Picky-b08-debug.apk 并核对 SHA-256，见 delivery/v02-b09/verified.txt。
+
+- 更新 DESIGN_SYSTEM、MOTION_GUIDELINES、UI_REVIEW_CHECKLIST、AGENTS、README、ROADMAP。项目 .agents/skills/ui-design-review 已由 skill-creator 初始化并通过 quick_validate.py。核对 9 个语义色、动效常量、顶升五点、相对链接及 26 项检查，见 audit.txt。未在新会话实测自动触发。
+- Android 15 只读 AVD 复测长图反向、旋转、576×1520 双倍字体滚动和跨月、重启继续、待删预览返回与收藏列表。详见 UI_REVIEW_CHECKLIST.md。已恢复尺寸、字号与旋转，模拟器已关闭。
+- 风险：三个操作图标与盘底对比度 2.93/1.60/2.21，低于 3:1。旋转后系统三键偏淡。审批拒绝触发 4 张回收确认的自动化点击，未执行，确认与取消未验证。权限、空库、普通竖图、大图库、加载失败、真机触感、高刷和 60Hz 仍待验。
+
+下次先读本记录，核对 git status 与 git log -3。优先修复图标对比度、复测系统栏，按下一批授权更新候选版本并离线构建、核对安装包。以独立目录保存最终功能矩阵、截图、录屏和性能数据，勿覆盖 b08 或以旧结果代替新版本。
+
 ## 批次 08 · 窄屏和横屏审查
 
 起点 3a96966。4d8762b 增加年份与全选分组换行、月份与数量分隔、短窗口紧凑操作区和主题尺寸。此中间版本出现右滑后画面停滞，勿交付。c5ad7bb 恢复原整理页 Box，改按窗口配置高度判断。离线 assembleDebug、19 项单测及 lintDebug 成功，delivery/v02-b08/Picky-b08-debug.apk 为修正后版本，见 rebuild.log、lint.log。

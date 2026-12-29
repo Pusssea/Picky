@@ -2,9 +2,9 @@
 # Each accepted swipe is followed by undo. Use a disposable test session.
 param([Parameter(Mandatory)][string]$OutputDirectory,
       [string]$Serial='emulator-5562',[string]$Adb='adb',[switch]$Record,
-      [switch]$Stages,[switch]$TailCases)
-if (($Stages -and $Record) -or ($TailCases -and ($Stages -or $Record))) {
-    throw 'Record, Stages and TailCases are separate passes'
+      [switch]$Stages,[switch]$TailCases,[switch]$UpCases)
+if (@($Stages,$Record,$TailCases,$UpCases).Where({ $_.IsPresent }).Count -gt 1) {
+    throw 'Record, Stages, TailCases and UpCases are separate passes'
 }
 $ErrorActionPreference='Stop'
 function Invoke-DeviceCommand {
@@ -19,7 +19,7 @@ if ($Serial -notmatch '^emulator-[0-9]+$' -or
     throw 'Expected Picky AVD, 720x1520, app in foreground'
 }
 $dir = New-Item -ItemType Directory -Path $OutputDirectory
-if ($TailCases) {
+if ($TailCases -or $UpCases) {
     # Separate functional checks from frame measurements. The accessibility dump
     # waits for idle and would distort timing in the normal performance run.
     function Assert-Progress([int]$Expected, [string]$Name) {
@@ -48,11 +48,22 @@ if ($TailCases) {
         fastRight='input swipe 360 700 680 720 140'
         up='input swipe 360 700 360 180 600'
     }
+    if ($UpCases) {
+        $cases = [ordered]@{
+            # 720x1520 Picky AVD: 14px touch slop, 239.2px vertical threshold.
+            # Pause to isolate the distance rule from fling velocity.
+            upBelow='input motionevent DOWN 360 700; input motionevent MOVE 360 448; sleep 0.35; input motionevent UP 360 448'
+            upOver='input motionevent DOWN 360 700; input motionevent MOVE 360 446; sleep 0.35; input motionevent UP 360 446'
+            upCancel='input motionevent DOWN 360 700; input motionevent MOVE 360 390; input motionevent MOVE 360 510; input motionevent MOVE 360 370; input motionevent CANCEL 360 350'
+            upReverse='input motionevent DOWN 360 700; input motionevent MOVE 360 390; input motionevent MOVE 360 520; sleep 0.35; input motionevent UP 360 520'
+            turnUp='input motionevent DOWN 360 700; input motionevent MOVE 110 690; input motionevent MOVE 200 515; input motionevent MOVE 345 380; sleep 0.35; input motionevent UP 345 380'
+        }
+    }
     Assert-Progress 0 'start'
     foreach ($name in $cases.Keys) {
         Invoke-DeviceCommand shell "$($cases[$name]); sleep 1.2"
         Save-Frame $name
-        $expected = if ($name -in 'cancel','reverse','below') { 0 } else { 1 }
+        $expected = if ($name -in 'cancel','reverse','below','upBelow','upCancel','upReverse') { 0 } else { 1 }
         Assert-Progress $expected $name
         if ($expected) {
             Invoke-DeviceCommand shell 'input tap 655 90; sleep 1'

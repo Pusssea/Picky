@@ -92,8 +92,8 @@ fun SortScreen(
                             } else Modifier)
                             .graphicsLayer {
                                 if (front) {
-                                    translationX = motion.offset.x
-                                    translationY = motion.offset.y
+                                    translationX = motion.visualOffset.x
+                                    translationY = motion.visualOffset.y
                                     rotationZ = motion.angle
                                 } else if (under) {
                                     val progress = motion.progress

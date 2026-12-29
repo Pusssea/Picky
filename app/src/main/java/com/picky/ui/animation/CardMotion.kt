@@ -13,6 +13,7 @@ import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.unit.IntSize
 import com.picky.domain.Decision
+import com.picky.ui.gesture.DragPhysics
 import com.picky.ui.gesture.MotionSpec as Spec
 import com.picky.ui.gesture.SwipeRules
 import kotlinx.coroutines.CoroutineScope
@@ -23,7 +24,8 @@ import kotlin.math.max
 @Stable
 class CardMotion(private val scope: CoroutineScope, private val haptic: () -> Unit) {
     var bounds = IntSize.Zero
-    var offset by mutableStateOf(Offset.Zero)
+    private var rawOffset = Offset.Zero
+    var visualOffset by mutableStateOf(Offset.Zero)
         private set
     var progress by mutableFloatStateOf(0f)
         private set
@@ -33,9 +35,7 @@ class CardMotion(private val scope: CoroutineScope, private val haptic: () -> Un
         private set
     var undoing by mutableStateOf(false)
         private set
-    private var horizontal by mutableStateOf(false)
-    val angle: Float get() = if (!horizontal) 0f else
-        (offset.x / max(1f, bounds.width * Spec.tiltReach)).coerceIn(-1f, 1f) * Spec.rotation
+    val angle: Float get() = DragPhysics.angle(visualOffset, bounds.width)
 
     private var drag: SwipeRules? = null
     val dragging: Boolean get() = drag != null
@@ -45,6 +45,7 @@ class CardMotion(private val scope: CoroutineScope, private val haptic: () -> Un
     fun begin(density: Float) {
         if (busy || bounds == IntSize.Zero) return
         busy = true
+        rawOffset = Offset.Zero
         drag = SwipeRules(bounds.width.toFloat(), bounds.height.toFloat(), density)
         velocity.resetTracking()
     }
@@ -53,11 +54,11 @@ class CardMotion(private val scope: CoroutineScope, private val haptic: () -> Un
         val rules = drag ?: return
         velocity.addPosition(time, position)
         lastEvent = time
-        offset += change
-        if (rules.move(offset.x, offset.y)) haptic()
+        rawOffset += change
+        if (rules.move(rawOffset.x, rawOffset.y)) haptic()
+        visualOffset = DragPhysics.visual(rawOffset, rules.verticalThreshold)
         progress = rules.progress
         emit = rules.direction
-        horizontal = emit == Decision.REMOVE || emit == Decision.KEEP
     }
 
     fun end(cancelled: Boolean, commit: (Decision) -> Unit) {
@@ -71,20 +72,19 @@ class CardMotion(private val scope: CoroutineScope, private val haptic: () -> Un
         if (action == null) {
             emit = null
             scope.launch { settle() }
-        } else fly(action, when (action) {
-            Decision.KEEP -> vx.coerceAtLeast(0f)
-            Decision.REMOVE -> (-vx).coerceAtLeast(0f)
-            Decision.FAVORITE -> (-vy).coerceAtLeast(0f)
-        }, commit)
+        } else {
+            val speedPx = DragPhysics.flightSpeed(action, rawOffset, rules.verticalThreshold, vx, vy)
+            fly(action, speedPx, commit)
+        }
     }
 
     private fun exit(action: Decision): Offset {
         val width = bounds.width * Spec.exitFactor
         val height = bounds.height * Spec.exitFactor
         return when (action) {
-            Decision.FAVORITE -> Offset(offset.x * Spec.crossDrift, -max(height, abs(offset.y) + 1f))
-            Decision.KEEP -> Offset(max(width, offset.x + 1f), offset.y * Spec.crossDrift)
-            Decision.REMOVE -> Offset(-max(width, -offset.x + 1f), offset.y * Spec.crossDrift)
+            Decision.FAVORITE -> Offset(visualOffset.x * Spec.crossDrift, -max(height, abs(visualOffset.y) + 1f))
+            Decision.KEEP -> Offset(max(width, visualOffset.x + 1f), visualOffset.y * Spec.crossDrift)
+            Decision.REMOVE -> Offset(-max(width, -visualOffset.x + 1f), visualOffset.y * Spec.crossDrift)
         }
     }
 
@@ -96,20 +96,19 @@ class CardMotion(private val scope: CoroutineScope, private val haptic: () -> Un
     }
 
     private fun fly(action: Decision, speed: Float, commit: (Decision) -> Unit) {
-        val from = offset
+        val from = visualOffset
         val target = exit(action)
         val start = progress
         val remaining = (target - from).getDistance()
-        val duration = (1000f * remaining / max(1f, speed + remaining * 3.7f))
+        val duration = (1000f * remaining / max(1f, speed + remaining * DragPhysics.flightRate(action)))
             .toInt().coerceIn(Spec.minFlightMs, Spec.maxFlightMs)
-        horizontal = action != Decision.FAVORITE
         emit = action
         // Match initial slope to the outgoing velocity rather than stopping at release.
         val slope = (speed * duration / (1000f * remaining.coerceAtLeast(1f))).coerceIn(0f, 2.4f)
         val easing = CubicBezierEasing(.25f, .25f * slope, .64f, .56f)
         scope.launch {
             Animatable(0f).animateTo(1f, tween(duration, easing = easing)) {
-                offset = from + (target - from) * value
+                visualOffset = from + (target - from) * value
                 progress = (start + value * Spec.liftRate).coerceAtMost(1f)
                 if (value > Spec.stopEmission) emit = null
             }
@@ -120,8 +119,7 @@ class CardMotion(private val scope: CoroutineScope, private val haptic: () -> Un
     fun undo(action: Decision, commit: () -> Unit) {
         if (busy || bounds == IntSize.Zero) return
         busy = true
-        horizontal = action != Decision.FAVORITE
-        offset = exit(action)
+        visualOffset = exit(action)
         progress = 1f
         undoing = true
         scope.launch {
@@ -131,10 +129,10 @@ class CardMotion(private val scope: CoroutineScope, private val haptic: () -> Un
     }
 
     private suspend fun settle() {
-        val from = offset
+        val from = visualOffset
         val start = progress
         Animatable(1f).animateTo(0f, spring(Spec.springDamping, Spec.springStiffness)) {
-            offset = from * value
+            visualOffset = from * value
             progress = (start * value).coerceIn(0f, 1f)
         }
         if (!undoing) busy = false

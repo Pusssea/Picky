@@ -1,6 +1,16 @@
 # Picky V0.2 开发记录
 
-## 批次 02 · 交接时序与首次漏滑，待单变量验证
+## 批次 03 · 已修复有效抬手末段丢失
+
+起点 84e2c26，修复与回归工具提交 5df3fc1。最新 HEAD 以 git log -1 为准。离线 testDebugUnitTest assembleDebug lintDebug 成功，11 项单测通过，lint 无问题。Android 15 Picky 只读 AVD，720×1520，SwiftShader。证据均在本地 delivery/v02-b03/。Picky-b03-debug.apk 仍用 0.1 版本名，安装后 SHA-256 和交付副本一致，原版另存未覆盖。
+
+- before/events.txt 记录同一次慢左滑。Android 收到 x=360 的 DOWN、x=148.55 的末次 MOVE 和 x=36 的 UP。原拖动回调只累计到 −197.4 px，未达到 201.6 px，未取消也未提交。CardMotion.kt 改用 Compose 公共手势 API 等待拖动或取消，保留起步触摸容差，正常 UP 只补最后的 positionChange，随后判定一次。取消分支直接回弹。阈值、速度规则、顶升和粒子参数未改。
+- 临时日志已移除，raw.patch 留作诊断。cold1–3、warm1–3 每轮均为 −310 px，一次 REMOVE 和一次 undo。trials.jpg 左起为修复前和修复后六轮。warm 事件按进程累计，查看各文件最后一轮。gestures/events.txt 中 Android CANCEL 发生在已过阈值时，cancelled=true、action=null。
+- 无探针 APK 的 tail/results.txt 共 16 次进度校验通过（起点、9 种输入、6 次撤销）。tail/check.jpg 依次为取消、抬手反向、低于阈值、稀疏末段、反复跨阈值、斜向、快左、快右、上滑。首图猫原在收藏，左滑时待删 4→5、收藏 2→1，撤销后恢复。分段截图另见 final-trials.jpg。
+- 最终 APK 三次进程冷启动，每次短上拖取消后慢左再撤销，随后各跑两轮热态。stages、stages2、stages3 共 9 次均只前进一张并恢复。frame-check.txt 比较 27 张截图的 y=64..1439 区域与各自预期状态，无像素差异。movie/swipes.mp4 为单独录屏。full/frames.txt 实测 435 帧、35 帧卡顿（8.05%），P50/P90 为 28/40 ms，静置两秒仍为 435 帧。左滑 UI 峰值冷态 77.8–91.2 ms、热态 55.4–72.4 ms，撤销最高 114 ms。只确认输入修复，交接耗时和稳定 60 Hz 仍待解决。
+- 恢复先查 git status、git log -3 和本记录。按批次 01 启动只读 Picky AVD，安装本批 APK，选 16 张测试图并停在 0/16。运行 .\tools\Measure-Picky.ps1 -OutputDirectory delivery/v02-b04/tail -TailCases，其他模式分目录执行。下批顶升需验证原比例、静止不露底、拖回同步、交接与撤销，继续对照帧时间。多指切换、真机触觉和高刷未测。本批 AVD 已关闭。
+
+## 批次 02 · 交接时序与首次漏滑（历史记录）
 
 从 1e7216a 开始，分析工具提交 37c9d41。最近 HEAD 用 git log -1 查询。应用源码已恢复，无探针、无交互参数修改。离线 testDebugUnitTest assembleDebug lintDebug 成功（final-build.log），XML 10 项全通过，lint 无问题。只读 AVD 已关闭。未验证真机和稳定 60 Hz。
 

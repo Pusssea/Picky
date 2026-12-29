@@ -74,7 +74,19 @@ private fun PickyApp(model: PickyModel = viewModel()) {
 
     val album = model.album
     val deck = model.deck
-    val back = { model.sorting = false }
+    val back = { model.navigate(false) }
+    val tab = model.tab
+    val trash = rememberTrashRequest(model::trashed)
+    var replacement by remember { mutableStateOf<com.picky.domain.MonthRange?>(null) }
+    replacement?.let { range ->
+        AlertDialog(
+            onDismissRequest = { replacement = null },
+            title = { Text("开始新一轮整理？") },
+            text = { Text("上次进度和撤销历史将被替换。待删除和临时收藏仍会保留。") },
+            dismissButton = { TextButton({ replacement = null }) { Text("取消") } },
+            confirmButton = { TextButton({ replacement = null; model.start(range) }) { Text("开始整理") } }
+        )
+    }
     BackHandler(model.sorting) { back() }
     when {
         model.access == Access.NONE -> Column(
@@ -91,13 +103,18 @@ private fun PickyApp(model: PickyModel = viewModel()) {
             }) { Text("打开系统设置") }
         }
         model.failure -> Notice("暂时无法读取图库", "重试", model::refresh)
-        album == null -> CircularProgressIndicator()
+        album == null || model.starting -> CircularProgressIndicator()
         album.photos.isEmpty() -> Notice("没有可访问的照片",
             if (model.access == Access.PARTIAL) "重新选择" else "刷新",
             if (model.access == Access.PARTIAL) request else model::refresh)
-        model.sorting && deck != null -> SortScreen(deck, back, {},
-            { model.decide(deck.upcoming.firstOrNull()?.id, it) }, model::undo)
+        tab != null && deck != null -> ReviewScreen(tab, model.grid, deck,
+            model::show, model::changeMark, trash)
+        model.sorting && deck != null -> SortScreen(deck, back, model::show,
+            { model.decide(deck.upcoming.firstOrNull(), it) }, { model.undo(deck.previous?.first) })
         else -> MonthsScreen(album, model.access == Access.PARTIAL, request, deck,
-            { model.sorting = true }, model::start)
+            { model.navigate(true) }) {
+            if (deck != null && deck.total > 0) replacement = it else model.start(it)
+        }
     }
 }
+

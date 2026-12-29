@@ -1,0 +1,38 @@
+package com.picky
+
+import com.picky.domain.*
+import com.picky.domain.Decision.*
+import org.junit.Assert.*
+import org.junit.Test
+
+class SessionTest {
+    private val a = Photo(1, "content://example/1", 202511, 12)
+    private val b = Photo(2, "content://example/2", 202511, 14)
+    private val round = Session().apply { remaining.addAll(listOf(a, b)) }
+
+    @Test fun undoRestoresOrderAndEarlierQueueMembership() {
+        round.mark(a, FAVORITE)
+        round.apply(Step(a, REMOVE, round.previous(a)))
+        round.apply(Step(b, KEEP, null))
+        assertEquals(listOf(a), round.queue(REMOVE).toList())
+        assertTrue(round.queue(FAVORITE).isEmpty())
+        round.rewind()
+        round.rewind()
+        assertEquals(listOf(a,b), round.remaining.toList())
+        assertEquals(listOf(a), round.queue(FAVORITE).toList())
+        assertTrue(round.queue(REMOVE).isEmpty())
+    }
+
+    @Test fun cancelledMarkAndReusedId() {
+        round.mark(a, REMOVE)
+        assertNull(round.previous(a.copy(generation = 15)))
+        round.mark(a, null)
+        assertNull(round.previous(a))
+    }
+
+    @Test(expected = IllegalStateException::class)
+    fun rejectsStaleCard() {
+        round.apply(Step(a, KEEP, null))
+        round.apply(Step(a, REMOVE, null))
+    }
+}

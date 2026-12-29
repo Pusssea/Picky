@@ -1,0 +1,144 @@
+package com.picky.ui.screens
+
+import android.app.Activity
+import android.net.Uri
+import android.provider.MediaStore
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.IntentSenderRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.grid.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import coil.compose.AsyncImage
+import com.picky.domain.*
+import com.picky.ui.components.*
+import com.picky.ui.theme.Style
+import kotlinx.coroutines.launch
+
+private const val BatchSize = 200
+
+/** Keep the result listener mounted during permission changes and process recreation. */
+@Composable
+fun rememberTrashRequest(confirmed: (List<String>) -> Unit): (List<Photo>) -> Unit {
+    val context = LocalContext.current
+    var pending by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) {
+        if (it.resultCode == Activity.RESULT_OK && pending.isNotEmpty()) confirmed(pending)
+        pending = arrayListOf()
+    }
+    return { photos ->
+        if (pending.isEmpty() && photos.isNotEmpty()) {
+            try {
+                val intent = MediaStore.createTrashRequest(context.contentResolver,
+                    photos.map { Uri.parse(it.uri) }, true)
+                pending = ArrayList(photos.map { it.key })
+                launcher.launch(IntentSenderRequest.Builder(intent.intentSender).build())
+            } catch (_: Exception) {
+                pending = arrayListOf()
+                android.widget.Toast.makeText(context, "无法打开系统回收站，待删除记录已保留",
+                    android.widget.Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+}
+
+@Composable
+fun ReviewScreen(
+    kind: Decision, photos: List<Photo>, deck: Deck,
+    show: (Decision?) -> Unit, change: (Photo, Decision?) -> Unit, trash: (List<Photo>) -> Unit
+) {
+    val s = Style.current
+    val scope = rememberCoroutineScope()
+    val snackbar = remember { SnackbarHostState() }
+    val removing = kind == Decision.REMOVE
+    var selected by rememberSaveable(kind) { mutableStateOf<String?>(null) }
+    val preview = selected?.let { key -> photos.find { it.key == key } }
+    var confirm by remember(photos) { mutableStateOf(false) }
+    val goBack = { if (preview == null) show(null) else selected = null }
+    BackHandler { goBack() }
+    Box(Modifier.fillMaxSize()) {
+        Column {
+            Row(Modifier.fillMaxWidth().padding(horizontal = s.gap).heightIn(min = 60.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Tool(s.icons.back, "返回", onClick = goBack)
+                for (tab in listOf(Decision.REMOVE, Decision.FAVORITE)) {
+                    val label = if (tab == Decision.REMOVE) "待删除  ${deck.trash}" else "临时收藏  ${deck.stars}"
+                    Tab(selected = kind == tab, onClick = { selected = null; show(tab) },
+                        modifier = Modifier.weight(1f), selectedContentColor = s.ink, unselectedContentColor = s.muted) {
+                        Column(Modifier.heightIn(min = 48.dp), verticalArrangement = Arrangement.Center,
+                            horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(label, style = s.type.titleMedium)
+                            Spacer(Modifier.height(5.dp))
+                            Box(Modifier.width(28.dp).height(2.dp)
+                                .background(if (kind == tab) s.accent else s.paper))
+                        }
+                    }
+                }
+            }
+            Box(Modifier.fillMaxWidth().weight(1f)) {
+                when {
+                    preview != null -> AsyncImage(preview.uri, "照片预览",
+                        Modifier.fillMaxSize().padding(horizontal = s.gap).clickable { selected = null },
+                        contentScale = ContentScale.Fit)
+                    photos.isEmpty() -> Notice(if (removing) "没有待删除的照片" else "暂无临时收藏")
+                    else -> key(kind) {
+                        LazyVerticalGrid(
+                            columns = GridCells.Adaptive(104.dp), contentPadding = PaddingValues(4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            itemsIndexed(photos, key = { _, photo -> photo.key }) { index, photo ->
+                                AsyncImage(
+                                    photo.uri, "预览第 ${index + 1} 张", contentScale = ContentScale.Crop,
+                                    modifier = Modifier.aspectRatio(1f).background(s.rule)
+                                        .clickable { selected = photo.key }
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+            if (preview != null || (removing && photos.isNotEmpty())) {
+                Box(Modifier.padding(horizontal = s.margin, vertical = s.gap)) {
+                    if (preview != null) {
+                        PrimaryAction(if (removing) "移出待删除" else "取消临时收藏") {
+                            selected = null
+                            change(preview, null)
+                            scope.launch {
+                                snackbar.currentSnackbarData?.dismiss()
+                                if (snackbar.showSnackbar("已移出", "撤销", duration = SnackbarDuration.Short)
+                                    == SnackbarResult.ActionPerformed) change(preview, kind)
+                            }
+                        }
+                    } else {
+                        val count = minOf(photos.size, BatchSize)
+                        val batch = if (count < photos.size) "前 " else ""
+                        PrimaryAction("将$batch$count 张移入系统回收站", color = s.accent) { confirm = true }
+                    }
+                }
+            }
+        }
+        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
+    }
+    if (confirm) {
+        val batch = photos.take(BatchSize)
+        AlertDialog(
+            onDismissRequest = { confirm = false },
+            title = { Text("将 ${batch.size} 张照片移入系统回收站？") },
+            text = { Text("照片将从图库移出。恢复期限由系统决定，取消后仍保留在待删除列表。") },
+            dismissButton = { TextButton(onClick = { confirm = false }) { Text("取消") } },
+            confirmButton = {
+                TextButton(onClick = { confirm = false; trash(batch) }) { Text("继续确认") }
+            }
+        )
+    }
+}

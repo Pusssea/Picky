@@ -14,14 +14,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
-import coil.compose.AsyncImage
 import com.picky.domain.*
 import com.picky.ui.animation.*
 import com.picky.ui.components.*
@@ -83,7 +81,6 @@ fun SortScreen(
                 if (top == null) Notice("已整理 ${deck.done} 张", "返回月份", back)
                 val photos = deck.upcoming + listOfNotNull(last?.first)
                 for (photo in photos) key(photo.key) {
-                    var ratio by remember { mutableFloatStateOf(0f) }
                     val front = if (motion.undoing) photo == last?.first else photo == top
                     val under = if (motion.undoing) photo == top else photo == next
                     DisposableEffect(photo.key) { onDispose { states.remove(photo.key) } }
@@ -108,21 +105,13 @@ fun SortScreen(
                             },
                         contentAlignment = Alignment.Center
                     ) {
-                        AsyncImage(
-                            model = photo.uri, contentDescription = if (front) "当前照片" else null,
-                            contentScale = ContentScale.Fit,
-                            modifier = Modifier.padding(horizontal = s.gap)
-                                .then(if (ratio > 0f) Modifier.aspectRatio(ratio) else Modifier.fillMaxSize())
-                                .clip(s.corners)
-                                .drawWithContent {
-                                    drawContent()
-                                    if (under) drawRect(Color.Black, alpha = Spec.shade * (1f - motion.progress))
-                                },
-                            onSuccess = {
-                                val size = it.painter.intrinsicSize
-                                if (size.height > 0) ratio = size.width / size.height
-                                states[photo.key] = Load.READY
+                        FittedPhoto(
+                            photo.uri, if (front) "当前照片" else null,
+                            modifier = Modifier.drawWithContent {
+                                drawContent()
+                                if (under) drawRect(Color.Black, alpha = Spec.shade * (1f - motion.progress))
                             },
+                            onLoaded = { states[photo.key] = Load.READY },
                             onError = { states[photo.key] = Load.FAILED }
                         )
                         if (front) when (states[photo.key]) {

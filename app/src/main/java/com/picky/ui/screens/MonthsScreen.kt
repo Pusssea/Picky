@@ -3,15 +3,14 @@ package com.picky.ui.screens
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.*
@@ -30,12 +29,12 @@ fun MonthsScreen(
 ) {
     val s = LocalStyle.current
     var selected by rememberSaveable { mutableStateOf<Int?>(null) }
-    var from by rememberSaveable { mutableStateOf<Int?>(null) }
-    var to by rememberSaveable { mutableStateOf<Int?>(null) }
-    val range = from?.let { if (it == 0) MonthRange.Everything else MonthRange(it, to ?: it) }
-    fun pick(value: MonthRange?) {
-        from = value?.start
-        to = value?.end
+    // Keep the first tap distinct from the chronological start of a reverse selection.
+    var anchor by rememberSaveable { mutableStateOf<Int?>(null) }
+    var end by rememberSaveable { mutableStateOf<Int?>(null) }
+    val range = anchor?.let { first ->
+        val last = end ?: first
+        if (first == 0) MonthRange.Everything else MonthRange(minOf(first, last), maxOf(first, last))
     }
     val count = album.count(range)
     val year = selected?.takeIf { it in album.years } ?: album.years.last()
@@ -43,7 +42,7 @@ fun MonthsScreen(
     val all = range?.all == true
     Column(Modifier.fillMaxSize().padding(horizontal = s.margin)) {
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-            val thumb = ((maxHeight - 336.dp) / 4).coerceIn(60.dp, 150.dp)
+            val thumb = ((maxHeight - 160.dp) / 4 - 36.dp - s.monthInset).coerceIn(60.dp, 150.dp)
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 Row(Modifier.fillMaxWidth().heightIn(min = 80.dp), verticalAlignment = Alignment.CenterVertically) {
                     Wordmark()
@@ -61,7 +60,8 @@ fun MonthsScreen(
                     }
                     Spacer(Modifier.weight(1f))
                     Row(Modifier.heightIn(min = 48.dp).toggleable(all, role = Role.Checkbox) {
-                        pick(if (it) MonthRange.Everything else null)
+                        anchor = if (it) 0 else null
+                        end = null
                     }, verticalAlignment = Alignment.CenterVertically) {
                         Text("全部照片", color = if (all) s.accent else s.ink, style = s.type.bodyMedium)
                         Spacer(Modifier.width(6.dp))
@@ -69,15 +69,21 @@ fun MonthsScreen(
                     }
                 }
                 for (row in 0..3) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(s.gap)) {
+                    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
                         for (column in 1..3) {
                             val month = year * 100 + row * 3 + column
                             MonthCell(
-                                month, album.months[month].orEmpty(), range, thumb, Modifier.weight(1f)
-                            ) { pick(MonthRange.tap(range, month)) }
+                                month, album.months[month].orEmpty(), range, month == anchor,
+                                thumb, Modifier.weight(1f).fillMaxHeight()
+                            ) {
+                                val next = MonthRange.tap(range, month)
+                                if (next == null || next.start == next.end) {
+                                    anchor = next?.start
+                                    end = null
+                                } else end = month
+                            }
                         }
                     }
-                    Spacer(Modifier.height(s.gap))
                 }
             }
         }
@@ -110,33 +116,31 @@ fun MonthsScreen(
 }
 
 @Composable
-private fun MonthCell(month: Int, photos: List<Photo>, range: MonthRange?, thumb: Dp,
+private fun MonthCell(month: Int, photos: List<Photo>, range: MonthRange?, anchor: Boolean, thumb: Dp,
                       modifier: Modifier, onClick: () -> Unit) {
     val s = LocalStyle.current
     val enabled = photos.isNotEmpty()
     val inRange = range != null && month in range
     val picked = inRange && enabled
-    val edge = picked && (month == range?.start || month == range?.end)
-    val bg = if (edge) s.accent else if (inRange) s.selection else s.paper
-    val fg = if (edge) s.paper else if (enabled) s.ink else s.muted.copy(alpha = .45f)
-    // Draw the gutter behind the clipped thumbnail, without enlarging its touch target.
-    // Empty months keep the band continuous but never gain a check or a click action.
-    val band = if (range == null || !inRange) modifier else modifier.drawBehind {
-        val number = month % 100
-        val gap = s.gap.roundToPx().toFloat()
-        val w = size.width
-        val h = size.height
-        val right = number % 3 != 0 && month + 1 in range
-        val below = number <= 9 && month + 3 in range
-        if (right) drawRect(s.selection, Offset(w / 2, 0f), Size(w / 2 + gap, h))
-        if (number % 3 != 1 && month - 1 in range) drawRect(s.selection, size = Size(w / 2, h))
-        if (below) drawRect(s.selection, Offset(0f, h / 2), Size(w, h / 2 + gap))
-        if (number > 3 && month - 3 in range) drawRect(s.selection, size = Size(w, h / 2))
-        if (right && below && month + 4 in range) drawRect(s.selection, Offset(w, h), Size(gap, gap))
-    }
-    Column(band.clip(s.corners).background(bg)
+    val fg = if (anchor) s.paper else if (enabled) s.ink else s.muted.copy(alpha = .45f)
+    // Only round the outside corners of the band. The photo keeps its own inset and radius.
+    val number = month % 100
+    val left = number % 3 != 1 && range != null && month - 1 in range
+    val right = number % 3 != 0 && range != null && month + 1 in range
+    val above = number > 3 && range != null && month - 3 in range
+    val below = number <= 9 && range != null && month + 3 in range
+    val band = RoundedCornerShape(
+        topStart = if (above || left) 0.dp else s.monthRadius,
+        topEnd = if (above || right) 0.dp else s.monthRadius,
+        bottomStart = if (below || left) 0.dp else s.monthRadius,
+        bottomEnd = if (below || right) 0.dp else s.monthRadius
+    )
+    Column(modifier.background(if (inRange) s.selection else Color.Transparent, band)
+        .clip(RoundedCornerShape(s.monthRadius))
+        .background(if (anchor) s.accent else Color.Transparent)
         .semantics { selected = picked }
-        .clickable(enabled = enabled, onClick = onClick)) {
+        .clickable(enabled = enabled, onClick = onClick)
+        .padding(start = s.monthInset, top = s.monthInset, end = s.monthInset)) {
         Box(Modifier.fillMaxWidth().height(thumb).clip(s.corners).background(s.rule.copy(alpha = .52f))) {
             if (enabled) AsyncImage(
                 photos.first().uri, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop
@@ -147,11 +151,11 @@ private fun MonthCell(month: Int, photos: List<Photo>, range: MonthRange?, thumb
                 Icon(s.icons.keep, null, Modifier.size(16.dp), tint = s.paper)
             }
         }
-        Row(Modifier.fillMaxWidth().heightIn(min = 34.dp).padding(horizontal = 6.dp),
+        Row(Modifier.fillMaxWidth().heightIn(min = 36.dp).padding(horizontal = 2.dp),
             verticalAlignment = Alignment.CenterVertically) {
             Text("${month % 100} 月", color = fg, style = s.type.titleSmall)
             Spacer(Modifier.weight(1f))
-            if (enabled) Text("${photos.size}", color = if (edge) fg else s.muted,
+            if (enabled) Text("${photos.size}", color = if (anchor) fg else s.muted,
                 style = s.type.bodySmall, modifier = Modifier.semantics {
                     contentDescription = "${photos.size} 张"
                 })

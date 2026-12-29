@@ -27,6 +27,8 @@ class Editorial(
     val selection: Color = Color(0xFFF9DAD9),
     val margin: androidx.compose.ui.unit.Dp = 22.dp,
     val gap: androidx.compose.ui.unit.Dp = 12.dp,
+    val monthInset: androidx.compose.ui.unit.Dp = 7.dp,
+    val monthRadius: androidx.compose.ui.unit.Dp = 12.dp,
     val elevation: androidx.compose.ui.unit.Dp = 0.dp,
     val corners: RoundedCornerShape = RoundedCornerShape(6.dp),
     val dust: Dust = Dust(),

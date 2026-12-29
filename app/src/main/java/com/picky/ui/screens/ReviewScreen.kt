@@ -15,6 +15,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -85,20 +86,23 @@ fun ReviewScreen(
             }
             Box(Modifier.fillMaxWidth().weight(1f)) {
                 when {
-                    preview != null -> AsyncImage(preview.uri, "照片预览",
-                        Modifier.fillMaxSize().padding(horizontal = s.gap).clickable { selected = null },
-                        contentScale = ContentScale.Fit)
+                    preview != null -> Box(
+                        Modifier.fillMaxSize().clickable(onClickLabel = "关闭预览") { selected = null },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        FittedPhoto(preview.uri, "照片预览")
+                    }
                     photos.isEmpty() -> Notice("暂无照片")
                     else -> key(kind) {
                         LazyVerticalGrid(
-                            columns = GridCells.Adaptive(104.dp), contentPadding = PaddingValues(4.dp),
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                            columns = GridCells.Adaptive(104.dp), contentPadding = PaddingValues(s.gap),
+                            horizontalArrangement = Arrangement.spacedBy(s.gap / 2),
+                            verticalArrangement = Arrangement.spacedBy(s.gap / 2)
                         ) {
                             itemsIndexed(photos, key = { _, photo -> photo.key }) { index, photo ->
                                 AsyncImage(
                                     photo.uri, "预览第 ${index + 1} 张", contentScale = ContentScale.Crop,
-                                    modifier = Modifier.aspectRatio(1f).background(s.rule)
+                                    modifier = Modifier.aspectRatio(1f).clip(s.corners).background(s.rule)
                                         .clickable { selected = photo.key }
                                 )
                             }

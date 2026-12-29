@@ -1,5 +1,19 @@
 # Picky V0.2 开发记录
 
+## 批次 06 · 边缘粒子
+
+起点 0501cfd，代码提交 f36424c。离线 testDebugUnitTest assembleDebug lintDebug 成功，18 项单测通过，lint 无问题。APK 和证据位于 delivery/v02-b06/。未改手势阈值、相片交接或业务状态。
+
+- EdgeDust.kt 原先按每帧缺口补发，现按经过毫秒累计配额。目标上限仍为 84，复用 168 个槽，满池跳过发射，不覆盖仍存活的粒子。换边只重置配额，已出生粒子按原方向衰减。零进度且无余粒和光晕时停止帧循环，空池不绘制。首帧仍按 16 ms 估计，长帧按 80 ms 封顶，未验证实际高刷设备。
+- Trail 集中配置。左侧红点寿命 210–379 ms，细小、短促散开。右侧绿点 410–619 ms，贴边向上流动。顶部金点 370–599 ms，向上浮至边缘。突破沿用原阈值反馈，不额外增加爆发。PickyTheme.Dust 光晕深度 62→34 dp、峰值透明度 .48→.18。验证等时长分帧发射、转向保留、尾帧耗尽和重启。
+- 录屏 edges.mp4 与 sequence.txt 覆盖单次手势左→右→上换边、取消、重新发射与三次提交撤销。结束时恢复 0/16、待删 4、收藏 2。安装后 SHA-256 与 Picky-b06-debug.apk 一致。Android 15 只读 Picky AVD，SwiftShader 720×1520。单独 full/ 固定序列 422 帧中 22 帧卡顿（5.21%），P50/P90 为 27/36 ms，静置两秒仍为 422 帧。没有证明稳定 60 Hz 或性能提升。
+
+- 同一整理会话覆盖安装 b05 对照。edge-crops.png 上方为红旧、红新、绿旧、绿新，下方为金旧、金新。截图时粒子随机分布，旧红帧仅见明显光晕，不能按单帧比较总数。新版光晕明显收窄，少量金点仍经过顶部进度文字。before-idle 与 after-idle 在 y=65..1439 区域无像素差异。frames.jpg 为实录抽帧，末尾空格由拼图补齐。只读模拟器已关闭。
+
+### 恢复入口
+
+核对 git status、git log -3 和本记录，按批次 01 启动只读 Picky AVD，安装 delivery/v02-b06/Picky-b06-debug.apk。用测试图库在新目录复跑 hold.txt 中的设备手势和 Measure-Picky.ps1 的 -TailCases、-UpCases。复核金点与进度文字的间距、连续快速换向和高刷新率发射密度。未测真机、减少动态效果和长时间内存表现。后续页面与设计规范仍待处理。
+
 ## 批次 05 · 三向手势物理
 
 从 7a4219e 开始，代码提交 57ca27c。最新 HEAD 用 git log -1 核对。离线 testDebugUnitTest assembleDebug lintDebug 成功，17 项单测通过，lint 无问题。交付目录 delivery/v02-b05/。Picky-b05-debug.apk 与已安装包的 SHA-256 一致，旧 APK 未覆盖。仅用 Android 15 Picky 只读模拟器、SwiftShader、720×1520 和 16 张测试图，沿用批次 04 的测试顺序。

@@ -56,10 +56,13 @@ fun SortScreen(
     val ready = top != null && states[top.key] != null && (next == null || states[next.key] != null)
     val active = ready && !motion.busy
     val action by rememberUpdatedState(choose)
-    Box(Modifier.fillMaxSize()) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val compact = maxHeight < 420.dp
+        val actionPadding = if (compact) 2.dp else s.gap
+        val disk = if (compact) s.touchMin else s.actionSize
         Column(Modifier.fillMaxSize()) {
             Row(
-                Modifier.fillMaxWidth().padding(horizontal = s.gap).height(56.dp),
+                Modifier.fillMaxWidth().padding(horizontal = s.gap).heightIn(min = if (compact) s.touchMin else 56.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Tool(s.icons.back, "返回", onClick = back)
@@ -127,24 +130,24 @@ fun SortScreen(
             }
             if (top != null) {
                 Row(
-                    Modifier.fillMaxWidth().padding(vertical = s.gap),
+                    Modifier.fillMaxWidth().padding(vertical = actionPadding),
                     horizontalArrangement = Arrangement.SpaceEvenly,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     val enabled = active && states[top.key] == Load.READY
-                    ActionDisk(s.icons.trash, "加入待删除", s.remove, enabled) {
+                    ActionDisk(s.icons.trash, "加入待删除", s.remove, enabled, disk) {
                         motion.choose(Decision.REMOVE, action)
                     }
-                    ActionDisk(s.icons.favorite, "临时收藏", s.star, enabled, true) {
+                    ActionDisk(s.icons.favorite, "临时收藏", s.star, enabled, minOf(disk, s.secondarySize), true) {
                         motion.choose(Decision.FAVORITE, action)
                     }
-                    ActionDisk(s.icons.keep, "保留", s.save, enabled) {
+                    ActionDisk(s.icons.keep, "保留", s.save, enabled, disk) {
                         motion.choose(Decision.KEEP, action)
                     }
                 }
-            } else Spacer(Modifier.height(66.dp + s.gap * 2))
+            } else Spacer(Modifier.height(disk + actionPadding * 2))
             HorizontalDivider(Modifier.padding(horizontal = s.margin))
-            Row(Modifier.fillMaxWidth().heightIn(min = 54.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().heightIn(min = if (compact) s.touchMin else s.secondarySize), verticalAlignment = Alignment.CenterVertically) {
                 val colors = ButtonDefaults.textButtonColors(contentColor = s.ink)
                 TextButton({ queue(Decision.REMOVE) }, Modifier.weight(1f), enabled = !motion.busy, colors = colors) {
                     QueueCount(Decision.REMOVE, deck.trash)
@@ -160,11 +163,11 @@ fun SortScreen(
 
 @Composable
 private fun ActionDisk(
-    icon: ImageVector, name: String, tint: Color, enabled: Boolean, small: Boolean = false,
+    icon: ImageVector, name: String, tint: Color, enabled: Boolean, diameter: androidx.compose.ui.unit.Dp, small: Boolean = false,
     onClick: () -> Unit
 ) {
     Box(
-        Modifier.size(if (small) 54.dp else 66.dp)
+        Modifier.size(diameter)
             .clip(CircleShape).background(tint.copy(alpha = .09f))
             .clickable(enabled = enabled, role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)
             .semantics { contentDescription = name },

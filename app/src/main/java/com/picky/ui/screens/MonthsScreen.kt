@@ -22,6 +22,7 @@ import com.picky.ui.theme.LocalStyle
 
 private fun monthText(key: Int) = "${key / 100} 年 ${key % 100} 月"
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun MonthsScreen(
     album: Album, partial: Boolean, request: () -> Unit,
@@ -50,16 +51,18 @@ fun MonthsScreen(
                     if (partial) TextButton(onClick = request) { Text("管理授权") }
                 }
                 HorizontalDivider(color = s.ink)
-                Row(Modifier.fillMaxWidth().heightIn(min = 68.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("$year", style = s.type.headlineLarge)
-                    Tool(s.icons.back, "上一年", index > 0) { selected = album.years[index - 1] }
-                    Box(Modifier.graphicsLayer { rotationZ = 180f }) {
-                        Tool(s.icons.back, "下一年", index < album.years.lastIndex) {
-                            selected = album.years[index + 1]
+                FlowRow(Modifier.fillMaxWidth().heightIn(min = 68.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween) {
+                    Row(Modifier.align(Alignment.CenterVertically), verticalAlignment = Alignment.CenterVertically) {
+                        Text("$year", style = s.type.headlineLarge)
+                        Tool(s.icons.back, "上一年", index > 0) { selected = album.years[index - 1] }
+                        Box(Modifier.graphicsLayer { rotationZ = 180f }) {
+                            Tool(s.icons.back, "下一年", index < album.years.lastIndex) {
+                                selected = album.years[index + 1]
+                            }
                         }
                     }
-                    Spacer(Modifier.weight(1f))
-                    Row(Modifier.heightIn(min = 48.dp).toggleable(all, role = Role.Checkbox) {
+                    Row(Modifier.align(Alignment.CenterVertically).heightIn(min = s.touchMin).toggleable(all, role = Role.Checkbox) {
                         anchor = if (it) 0 else null
                         end = null
                     }, verticalAlignment = Alignment.CenterVertically) {
@@ -115,6 +118,7 @@ fun MonthsScreen(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun MonthCell(month: Int, photos: List<Photo>, range: MonthRange?, anchor: Boolean, thumb: Dp,
                       modifier: Modifier, onClick: () -> Unit) {
@@ -151,12 +155,12 @@ private fun MonthCell(month: Int, photos: List<Photo>, range: MonthRange?, ancho
                 Icon(s.icons.keep, null, Modifier.size(16.dp), tint = s.paper)
             }
         }
-        Row(Modifier.fillMaxWidth().heightIn(min = 36.dp).padding(horizontal = 2.dp),
-            verticalAlignment = Alignment.CenterVertically) {
-            Text("${month % 100} 月", color = fg, style = s.type.titleSmall)
-            Spacer(Modifier.weight(1f))
+        FlowRow(Modifier.fillMaxWidth().heightIn(min = 36.dp).padding(horizontal = 2.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalArrangement = Arrangement.Center) {
+            Text("${month % 100} 月", Modifier.align(Alignment.CenterVertically).padding(end = 4.dp), color = fg, style = s.type.titleSmall)
             if (enabled) Text("${photos.size}", color = if (anchor) fg else s.muted,
-                style = s.type.bodySmall, modifier = Modifier.semantics {
+                style = s.type.bodySmall, modifier = Modifier.align(Alignment.CenterVertically).semantics {
                     contentDescription = "${photos.size} 张"
                 })
         }

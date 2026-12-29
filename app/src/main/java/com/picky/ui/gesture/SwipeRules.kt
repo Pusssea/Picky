@@ -15,11 +15,6 @@ object MotionSpec {
     const val maxFlightMs = 275
     const val springDamping = .79f
     const val springStiffness = 430f
-    const val liftDp = 20f
-    const val scaleGap = .07f
-    const val alphaGap = .30f
-    const val revealBy = .54f
-    const val shade = .15f
     const val tiltReach = .72f
     const val speedWindowMs = 100L
     const val crossDrift = 1.15f

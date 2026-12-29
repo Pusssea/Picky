@@ -9,7 +9,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
@@ -17,13 +16,14 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.picky.domain.*
 import com.picky.ui.animation.*
 import com.picky.ui.components.*
-import com.picky.ui.gesture.MotionSpec as Spec
 import com.picky.ui.theme.LocalStyle
 
 data class Deck(
@@ -86,31 +86,29 @@ fun SortScreen(
                     DisposableEffect(photo.key) { onDispose { states.remove(photo.key) } }
                     Box(
                         Modifier.matchParentSize().zIndex(if (front) 2f else if (under) 1f else 0f)
+                            .then(if (front && states[photo.key] == Load.READY) Modifier.semantics {
+                                contentDescription = "当前照片"
+                                role = Role.Image
+                            } else Modifier)
                             .graphicsLayer {
                                 if (front) {
                                     translationX = motion.offset.x
                                     translationY = motion.offset.y
                                     rotationZ = motion.angle
                                 } else if (under) {
-                                    val remaining = 1f - motion.progress
-                                    scaleX = 1f - Spec.scaleGap * remaining
+                                    val progress = motion.progress
+                                    val lift = PhotoLift.fraction(progress)
+                                    scaleX = PhotoLift.scale(lift)
                                     scaleY = scaleX
-                                    translationY = Spec.liftDp.dp.toPx() * remaining
-                                    // Outside the front photo, reveal progressively to avoid showing
-                                    // a different aspect ratio through the letterbox at rest.
+                                    translationY = PhotoLift.offsetDp(lift).dp.toPx()
                                     compositingStrategy = CompositingStrategy.ModulateAlpha
-                                    alpha = (1f - Spec.alphaGap * remaining) *
-                                        (motion.progress / Spec.revealBy).coerceAtMost(1f)
+                                    alpha = PhotoLift.visibleAlpha(progress, lift)
                                 } else alpha = 0f
                             },
                         contentAlignment = Alignment.Center
                     ) {
                         FittedPhoto(
-                            photo.uri, if (front) "当前照片" else null,
-                            modifier = Modifier.drawWithContent {
-                                drawContent()
-                                if (under) drawRect(Color.Black, alpha = Spec.shade * (1f - motion.progress))
-                            },
+                            photo.uri, description = null,
                             onLoaded = { states[photo.key] = Load.READY },
                             onError = { states[photo.key] = Load.FAILED }
                         )

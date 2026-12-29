@@ -34,6 +34,7 @@ class CardMotion(private val scope: CoroutineScope, private val haptic: () -> Un
         (offset.x / max(1f, bounds.width * Spec.tiltReach)).coerceIn(-1f, 1f) * Spec.rotation
 
     private var drag: SwipeRules? = null
+    val dragging: Boolean get() = drag != null
     private val velocity = VelocityTracker()
     private var lastEvent = 0L
 

@@ -32,6 +32,8 @@ object MotionSpec {
     const val dustSpreadMax = 94
     const val dustMinCount = 10
     const val dustCount = 84
+    const val glowStart = .80f
+    const val glowFadeMs = 150f
 }
 
 /** One instance per pointer sequence. Axis hysteresis survives a brief diagonal wobble. */

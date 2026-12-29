@@ -43,7 +43,13 @@ class Editorial(
 )
 
 @Immutable
-class Dust(val minRadius: Float = 1.1f, val maxRadius: Float = 3.2f, val opacity: Float = .88f)
+class Dust(
+    val minRadius: Float = 1.1f,
+    val maxRadius: Float = 3.2f,
+    val opacity: Float = .88f,
+    val glowDepth: androidx.compose.ui.unit.Dp = 62.dp,
+    val glowOpacity: Float = .48f
+)
 
 @Immutable
 class PickyIcons(

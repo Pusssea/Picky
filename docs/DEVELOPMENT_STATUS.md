@@ -1,5 +1,21 @@
 # Picky V0.2 开发记录
 
+## 批次 04 · 顶升与交接
+
+从 69b0953 开始，代码提交 ada033a，最新 HEAD 用 git log -1 核对。离线 testDebugUnitTest assembleDebug lintDebug 成功，14 项测试通过，lint 无问题。交付在 delivery/v02-b04/，Picky-b04-debug.apk 与模拟器安装包 SHA-256 一致。原版与 b03 保留。只读 Android 15 Picky AVD 已关闭。
+
+PhotoLift.kt 用线性进度和 smoothstep 各半插值。0/25/50/75/100% 时深度透明度约 .35/.50/.70/.88/1，缩放 .90/.92/.95/.98/1，下移 24/19.1/12/4.9/0 dp。前 18% 再乘连续显现因子，静止实际透明度为 0。SortScreen.kt 去掉黑色遮罩，沿用 photo.key、预取、原比例和 graphicsLayer。当前照片的无障碍描述移到已加载前景容器，FittedPhoto 无需随角色更换描述和绘制修饰符。未实测重组次数和读屏体验。未动手势判定、飞出速度、粒子或图库行为。
+
+### 视觉与性能证据
+
+- 只在测试 AVD 临时固定前五张图，随后用 b03 和新 APK 依次覆盖安装，复用同一会话。fixture.patch 不在交付 APK 中。before.jpg、after.jpg 各行依次为横→竖、竖→横、横→长截图、长截图→横。列依次为静止、约 25/50/75/100%、反向 50/10%、取消、接管和撤销。进度按 720 px 宽、约 14 px 触摸容差和 201.6 px 阈值估算。compare.jpg 按 25/50/75% 分三对，每对左旧右新。before.mp4、after.mp4 为实际录屏，handoff.jpg 末尾黑格为拼图填充。
+- checks.csv 四组新旧静止、取消和撤销在 y=65..1439 区域完全相同。50% 正反向在 x≥160 的照片区域一致，左缘粒子有变化。100% 已露出区域与接管后对应采样区平均绝对 RGB 差不超过 0.016（0–255）。每组推进一次、撤销回原图，录屏连续四次撤销回到首图。未排除所有瞬时闪帧。
+- 同脚本、720×1520、SwiftShader，录屏与计时分开。before-full 为 17/443 卡顿（3.84%），P50/P90 27/34 ms。after-full 为 19/434（4.38%），30/36 ms。分段左滑 UI 峰值旧 125/56.8/58.5 ms，新 113.2/59.8/66.8 ms。撤销旧 68/42.2/20.5 ms，新 58/45.3/52.3 ms。峰值未全部落在交接帧，未证实性能改善，60 Hz 仍待验证。
+
+### 继续工作
+
+先查 Git 状态与本记录，按批次 01 启动只读 AVD，并安装本批 APK。用新目录运行 Measure-Picky.ps1 的 -TailCases、-Stages、整段及 -Record，参数和验收说明见前批。优先保留批次 03 的有效 UP 判定。分向物理需把原始位移与视觉阻力分开，继续复核交接耗时、撤销和轻触反向，不用降低阈值弥补性能问题。真机、高刷和其他项目验收项仍待做。
+
 ## 批次 03 · 已修复有效抬手末段丢失
 
 起点 84e2c26，修复与回归工具提交 5df3fc1。最新 HEAD 以 git log -1 为准。离线 testDebugUnitTest assembleDebug lintDebug 成功，11 项单测通过，lint 无问题。Android 15 Picky 只读 AVD，720×1520，SwiftShader。证据均在本地 delivery/v02-b03/。Picky-b03-debug.apk 仍用 0.1 版本名，安装后 SHA-256 和交付副本一致，原版另存未覆盖。

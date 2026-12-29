@@ -50,3 +50,12 @@ continued.png 中启用图标相对盘底的对比度依次为 2.93、1.60、2.2
 |权限状态|通过已测路径|restricted 部分授权但无可见图片，重新选择后 selected、partial 为 11 月与 12 月各一张，进度 0/2。manageReady 显示两张已选。noAccess 无授权时展示授权与设置入口。物理空图库、恢复全权限后的记录完整性待测。|
 
 未进入回收确认流程，遵守前次审批拒绝。应用内和系统取消需人工验收。加载失败、解码中输入、大图库内存、真机、高刷、实际触感、性能三轮仍待测。
+
+## 批次 11 · 冷态撤销时序
+
+同一 Android 15 软件 AVD，720×1520，16 张隔离素材。delivery/v02-b11/ 的 timing-only.apk 临时加入 probe.patch，仅用于测量。Picky-0.2-debug.apk 为恢复原源码后重新构建的候选。临时日志可能改变绝对时长，两包均复现 3→1。
+
+1. 从 0/16 连续右滑三次至 3/16。冷态强停重启等 5 秒，热态保留进程。连续点 (655,90) 三次，ADB 每次间隔 sleep .8，实际输入 eventTime 间隔见 checks.txt。固定同一相片顺序，三次冷态与三次热态交替，冷态结束后只在按钮恢复后补点重置。
+2. trace.txt 的 touch 0/1 由 Activity.dispatchTouchEvent 记录。ui 为 Compose SideEffect 最近提交的状态，dispose 是 motion 关联的 DisposableEffect 清理。settled、dbDone 和 publish 分别标记弹簧完成、数据库返回和模型发布。analyze.py 生成 taps.csv，event_ms 为设备输入时钟，其余时间列为相对该轮 test 标签的日志毫秒，禁止跨时钟相减。top/prev 为测试图标识尾部。load 为前一张结果。
+3. 冷态三轮首个 click 到下一次 enabled 分别 1083、1171、1079ms。第二次 DOWN 时已发布 2/16，busy=false，前图 load=null，enabled=false，分别再过 139、182、155ms 恢复。第三次均接受，最终 1/16。热态首个 click 到可用 461、450、475ms，均回 0/16。18 次 DOWN 中 15 次启用，各一次 click 和 publish。三次禁用没有提交或排队。进度 3 时队列为 3/2，回到 2、1、0 时为 4/2。各组末帧应用区像素一致。
+4. 另录 undo.mp4，buttons.png 每秒抽 5 帧。录屏轮第二次 DOWN 仍 busy=true，图标有灰态；此轮与前三轮加载等待分开看。可用后补点恢复 0。冷态三击未全部生效仍是体验风险，不能等同于启用态漏操作。无证据支持移除锁或缓存点击。后续比较首帧调度、弹簧时长、数据库和历史图加载，不能将整段等待归因于解码。

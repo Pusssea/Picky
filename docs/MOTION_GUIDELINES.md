@@ -63,3 +63,7 @@ animation/EdgeDust.kt 的 Trail 和 DustPool 管理运动，theme/PickyTheme.kt 
 ## 性能与证据
 
 60Hz 目标帧间隔约 16.67ms，高刷按 1000/Hz 评估。记录设备、渲染器、版本、素材顺序、冷热态、帧数、卡顿比例、P50/P90 和交接峰值。用 tools/Measure-Picky.ps1 在隔离 AVD 0/16 起跑，录屏和计时分开，至少三轮同条件才作趋势比较。检查主线程、渲染、重复测量、解码、分配和空闲帧；每帧变化优先使用图层或绘制阶段。真实触感、高刷及 60Hz 流畅性仍待验证。批次 07 恢复普通模式一次 26/32ms，不能当作本版达标证据。
+
+### 撤销可用窗口
+
+SortScreen.kt 的撤销要求 last 存在、motion.busy 为假、states[last.first.key] 有结果。结果未到时即使上一条已发布也仍禁用。禁用点击不得延后执行。连续撤销验收需分别记录实际 DOWN、可见灰态、加载结果与每次提交，不能只用注入次数推算已接受次数。批次 11 的冷态等待数据见 UI_REVIEW_CHECKLIST.md。

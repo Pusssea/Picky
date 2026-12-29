@@ -1,5 +1,13 @@
 # Picky V0.2 开发记录
 
+## 批次 11 · 冷启动撤销诊断
+
+起点 45fddce，候选源码仍为 92c624b。仅提交诊断记录及动效验收说明，未改业务、触控或队列。恢复原源码后离线 testDebugUnitTest assembleDebug lintDebug 成功，19 单测及 lint 通过。delivery/v02-b11/Picky-0.2-debug.apk 已验签、覆盖安装、核对设备哈希，SHA-256 18F23AA45641EC8F8217CF772D7466F9719A9BFE0AB01EFDA9E1DF3D89C760A1。重构建与 b10 哈希不同，apk-check.txt 记录 classes5.dex 不同，候选不含 Undo11。timing-only.apk 仅供诊断，禁止交付。
+
+三组冷态与三组暖态已复测，见 UI_REVIEW_CHECKLIST.md、trace.txt、taps.csv、checks.txt、buttons.png、undo.mp4。冷态第二次 DOWN 均在等待上一张加载的禁用期，三击 3→1。热态三击 3→0。启用 15 次全部各提交一次，禁用 3 次均无提交。独立录屏轮第二击仍处于动画忙态。干净候选 cleanCold 同样 3→1，cleanRetry 补点归零。仅在测试脚本把第一段间隔改 1.5 秒、第二段仍 0.8 秒，cleanSpaced 冷态回到 0。保留现有安全锁，未优化等待时长。AVD 已关闭。
+
+恢复先查 git status、git log -3 及本记录。下一批做固定素材三轮性能、大图库与交付核查。首个撤销可用窗口仍长，应区分动画启动、数据库与历史加载再决定是否预取。真机触感、高刷、物理空图库及普通竖拍仍待测。此前回收确认入口拒绝不重试。
+
 ## 批次 10 · 0.2 调试候选，冷态撤销待查
 
 起点 c94250f，代码 92c624b，审查记录 deec16f。versionCode 2、versionName 0.2。只新增三个启用图标前景，未改粒子、底色、禁用、手势、业务与系统栏。最近离线 testDebugUnitTest assembleDebug lintDebug 成功，19 项单测无失败，lint 无问题。项目审查 Skill 校验通过。

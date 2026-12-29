@@ -21,10 +21,6 @@ object MotionSpec {
     const val stopEmission = .58f
     const val liftRate = 3f
     const val exitFactor = 1.32f
-    const val dustLifeMin = 250
-    const val dustLifeMax = 650
-    const val dustSpreadMin = 24
-    const val dustSpreadMax = 94
     const val dustMinCount = 10
     const val dustCount = 84
     const val glowStart = .80f

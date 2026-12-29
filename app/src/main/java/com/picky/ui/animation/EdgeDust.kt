@@ -40,6 +40,22 @@ internal class EdgeGlow {
     }
 }
 
+// Distances in dp, lifetime in ms. Profiles are shared across the entire pool.
+private enum class Trail(
+    val lifeMin: Int, val lifeMax: Int, val spread: Float, val drift: Float,
+    val radius: Float, val fillMs: Float
+) {
+    Scatter(210, 380, 48f, 22f, .66f, 200f),
+    Flow(410, 620, 24f, 46f, .83f, 320f),
+    Rise(370, 600, 54f, 8f, .72f, 310f)
+}
+
+private fun Decision.trail() = when (this) {
+    Decision.REMOVE -> Trail.Scatter
+    Decision.KEEP -> Trail.Flow
+    Decision.FAVORITE -> Trail.Rise
+}
+
 private class Grain {
     lateinit var side: Decision
     var age = 0f
@@ -52,39 +68,55 @@ private class Grain {
 }
 
 /** Fixed pool. Particles keep their birth edge even when the drag turns. */
-private class Pool {
+internal class DustPool {
     private val grains = Array(Spec.dustCount * 2) { Grain() }
     private var cursor = 0
     private var quota = 0f
+    private var emitting: Decision? = null
     var alive = false
+        private set
+
+    internal fun liveCount(side: Decision) = grains.count { it.age < it.life && it.side == side }
 
     fun frame(dt: Float, direction: Decision?, progress: Float) {
         var active = 0
         alive = false
         for (g in grains) {
+            if (g.age >= g.life) continue
             g.age += dt
             if (g.age < g.life) {
                 alive = true
                 if (g.side == direction) active++
             }
         }
-        if (direction == null || progress <= 0f) {
+        if (direction != emitting) {
             quota = 0f
-            return
+            emitting = direction
         }
+        if (direction == null || progress <= 0f) return
+        val trail = direction.trail()
         val desired = (Spec.dustMinCount + (Spec.dustCount - Spec.dustMinCount) * progress).toInt()
-        quota += (desired * dt / 430f) + (desired - active).coerceAtLeast(0) * .22f
+        // Accumulate births by elapsed time, never by the number of rendered frames.
+        quota += desired * dt / trail.fillMs
         val count = min(quota.toInt(), (desired - active).coerceAtLeast(0))
-        quota = (quota - count).coerceAtMost(3f)
+        quota -= quota.toInt()
         repeat(count) {
+            // Do not recycle a still-visible grain when the drag turns or restarts.
+            var checked = 0
+            while (grains[cursor].age < grains[cursor].life) {
+                if (++checked >= grains.size) return
+                cursor = (cursor + 1) % grains.size
+            }
             val g = grains[cursor]
             cursor = (cursor + 1) % grains.size
             g.side = direction
             g.age = 0f
-            g.life = Random.nextInt(Spec.dustLifeMin, Spec.dustLifeMax).toFloat()
+            g.life = Random.nextInt(trail.lifeMin, trail.lifeMax).toFloat()
             g.origin = .06f + Random.nextFloat() * .88f
-            g.drift = Random.nextFloat() * 36f - 18f
-            g.range = Random.nextInt(Spec.dustSpreadMin, Spec.dustSpreadMax) * (.52f + .48f * progress)
+            g.drift = trail.drift * if (direction == Decision.KEEP) {
+                -.5f - Random.nextFloat() * .5f
+            } else Random.nextFloat() * 2f - 1f
+            g.range = trail.spread * (.35f + Random.nextFloat() * .65f) * (.52f + .48f * progress)
             g.radius = Random.nextFloat()
             g.alpha = .64f + Random.nextFloat() * .36f
             alive = true
@@ -96,7 +128,12 @@ private class Pool {
         for (g in grains) {
             if (g.age >= g.life) continue
             val t = g.age / g.life
-            val inward = (1f + g.range * t * (.48f + .52f * t)) * density
+            val travel = when (g.side) {
+                Decision.REMOVE -> t * (2f - t)
+                Decision.KEEP -> .15f + .85f * t
+                Decision.FAVORITE -> 1f - t
+            }
+            val inward = (1f + g.range * travel) * density
             val drift = g.drift * t * density
             val y = size.height * g.origin + drift
             val center = when (g.side) {
@@ -106,7 +143,8 @@ private class Pool {
             }
             drawCircle(
                 color = style.feedback(g.side),
-                radius = (dust.minRadius + g.radius * (dust.maxRadius - dust.minRadius)) * density * (1f - .42f * t),
+                radius = (dust.minRadius + g.radius * (dust.maxRadius - dust.minRadius)) *
+                    g.side.trail().radius * density * (1f - .42f * t),
                 center = center, alpha = dust.opacity * g.alpha * min(1f, t * 12f) * (1f - t * t)
             )
         }
@@ -116,7 +154,7 @@ private class Pool {
 @Composable
 fun EdgeDust(motion: CardMotion, modifier: Modifier) {
     val style = LocalStyle.current
-    val pool = remember { Pool() }
+    val pool = remember { DustPool() }
     val glow = remember { EdgeGlow() }
     val depth = with(LocalDensity.current) { style.dust.glowDepth.toPx() }
     val topInset = WindowInsets.safeDrawing.getTop(LocalDensity.current).toFloat()
@@ -130,10 +168,10 @@ fun EdgeDust(motion: CardMotion, modifier: Modifier) {
         }
     }
     var tick by remember { mutableIntStateOf(0) }
-    val emitting by remember(motion) { derivedStateOf { motion.emit != null } }
+    val emitting by remember(motion) { derivedStateOf { motion.emit != null && motion.progress > 0f } }
     LaunchedEffect(motion, emitting) {
         var last = 0L
-        while (motion.emit != null || pool.alive || glow.visible) {
+        while ((motion.emit != null && motion.progress > 0f) || pool.alive || glow.visible) {
             withFrameMillis { now ->
                 val dt = if (last == 0L) 16f else (now - last).toFloat().coerceAtMost(80f)
                 pool.frame(dt, motion.emit, motion.progress)
@@ -168,6 +206,6 @@ fun EdgeDust(motion: CardMotion, modifier: Modifier) {
                 }
             }
         }
-        pool.draw(this, style)
+        if (pool.alive) pool.draw(this, style)
     }
 }

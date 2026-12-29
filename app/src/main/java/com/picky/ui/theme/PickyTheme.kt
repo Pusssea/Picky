@@ -47,8 +47,8 @@ class Dust(
     val minRadius: Float = 1.1f,
     val maxRadius: Float = 3.2f,
     val opacity: Float = .88f,
-    val glowDepth: androidx.compose.ui.unit.Dp = 62.dp,
-    val glowOpacity: Float = .48f
+    val glowDepth: androidx.compose.ui.unit.Dp = 34.dp,
+    val glowOpacity: Float = .18f
 )
 
 @Immutable

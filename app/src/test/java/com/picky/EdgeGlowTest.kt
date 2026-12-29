@@ -1,6 +1,7 @@
 package com.picky
 
 import com.picky.domain.Decision.*
+import com.picky.ui.animation.DustPool
 import com.picky.ui.animation.EdgeGlow
 import org.junit.Assert.*
 import org.junit.Test
@@ -28,5 +29,23 @@ class EdgeGlowTest {
         assertEquals(0f, glow[KEEP], .001f)
         glow.frame(160f, null, 1f)
         assertFalse(glow.visible)
+    }
+
+    @Test fun equalElapsedTimeGivesEqualBirthsAndOldEdgesFadeIndependently() {
+        val slow = DustPool()
+        val fast = DustPool()
+        repeat(6) { slow.frame(16f, REMOVE, 1f) }
+        repeat(12) { fast.frame(8f, REMOVE, 1f) }
+        val red = slow.liveCount(REMOVE)
+        assertTrue(red > 0)
+        assertEquals(red, fast.liveCount(REMOVE))
+        slow.frame(32f, KEEP, 1f)
+        slow.frame(32f, FAVORITE, 1f)
+        assertEquals(red, slow.liveCount(REMOVE))
+        assertTrue(slow.liveCount(KEEP) > 0 && slow.liveCount(FAVORITE) > 0)
+        repeat(9) { slow.frame(80f, null, 0f) }
+        assertFalse(slow.alive)
+        slow.frame(16f, FAVORITE, 1f)
+        assertTrue(slow.alive)
     }
 }

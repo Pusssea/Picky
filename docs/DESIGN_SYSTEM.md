@@ -1,6 +1,6 @@
 # Picky 默认杂志主题
 
-适用代码 c5ad7bb。下文路径相对 app/src/main/java/com/picky/。动效见 [MOTION_GUIDELINES](MOTION_GUIDELINES.md)，截图索引见 [UI_REVIEW_CHECKLIST](UI_REVIEW_CHECKLIST.md)。参数是当前实现，验收另记。
+适用 0.2 候选版 92c624b。下文路径相对 app/src/main/java/com/picky/。动效见 [MOTION_GUIDELINES](MOTION_GUIDELINES.md)，截图索引见 [UI_REVIEW_CHECKLIST](UI_REVIEW_CHECKLIST.md)。参数是当前实现，验收另记。
 
 ## 产品与品牌
 
@@ -20,9 +20,12 @@ ui/theme/PickyTheme.kt 的 Editorial → LocalStyle → PickyTheme。下表为�
 |rule|#E5E3DF|outlineVariant、进度轨道、分隔、缩略图占位底色（alpha 0.52）|
 |accent|#C94430|primary、句点、起点、勾选底、复核操作|
 |selection|#F9DAD9|跨月选区连带底色|
-|remove|#EF5350|左滑、垃圾桶、左缘反馈|
-|star|#F2B942|上滑、星标、顶部反馈|
-|save|#36B878|右滑、勾、右缘反馈|
+|remove|#EF5350|左滑、删除盘底色和左缘反馈|
+|star|#F2B942|上滑、收藏盘底色和顶部反馈|
+|save|#36B878|右滑、保留盘底色和右缘反馈|
+|removeIcon|#D33E39|启用态删除盘图标|
+|starIcon|#A36C08|启用态收藏盘图标|
+|saveIcon|#188353|启用态保留盘图标|
 |onPrimary|#FFFFFF|Material 主色上的前景，PrimaryAction 显式用 paper|
 
 未覆盖的 Material 角色沿用 lightColorScheme 默认值。分类色配图标和名称，不用黄绿小字独立承载决策。危险按钮与普通保留动作分离。当前仅浅色，系统深色下也不自动反相照片。未来为深色或其他风格注入独立 Editorial，补全前景、系统栏、禁用和叠色对比度验证；共用页面、队列、手势与安全流程。
@@ -57,13 +60,13 @@ ui/theme/PickyTheme.kt 的 Editorial → LocalStyle → PickyTheme。下表为�
 
 ## 图标、状态与无障碍
 
-PickyIcons 使用 AutoMirrored 返回、Outlined Delete/Star/Check 和 24×24 自绘 Undo（笔画 1.9，圆端圆接）。Controls.Tool 48 触控区、常规 24 图标，禁用前景 alpha 0.27。QueueCount 图标 22，间隔 7，读出分类和张数。ActionDisk 主图标 32、收藏 28，底色 alpha 0.09，禁用图标 alpha 0.48。PrimaryAction 满宽最小高 56，普通 ink、危险 accent，禁用由 Material Button 处理。保留 clickable/Button 默认按压反馈与圆形裁剪，不加无意义弹跳。
+PickyIcons 使用 AutoMirrored 返回、Outlined Delete/Star/Check 和 24×24 自绘 Undo（笔画 1.9，圆端圆接）。Controls.Tool 48 触控区、常规 24 图标，禁用前景 alpha 0.27。QueueCount 图标 22，间隔 7，读出分类和张数。ActionDisk 主图标 32、收藏 28，底色 alpha 0.09，启用图标取专用前景，禁用图标仍取 remove、star、save 的 alpha 0.48。PrimaryAction 满宽最小高 56，普通 ink、危险 accent，禁用由 Material Button 处理。保留 clickable/Button 默认按压反馈与圆形裁剪，不加无意义弹跳。
 
 最小交互目标 touchMin 48，20 的全选框由整行 toggleable 承担点击。给图标按钮操作名称，月份公开 selected，预览提供关闭语义。用 TalkBack 验证名称、顺序、选中和返回。常规文字对比目标 4.5:1，大字及关键图形 3:1，操作盘抽测见下表，其余组合待测。
 
 MainActivity 无权限提供允许访问与系统设置，部分授权可管理。读取或启动中显示进度环，失败可重试，空图库按权限提供刷新或重新选择。ReviewScreen 空列表显示“暂无照片”。SortScreen 加载中用 24 环、线宽 2，失败显示“照片不可用”，跳过走 KEEP。等待相邻层状态期间不得重复提交。用真实状态核查，禁止虚构数量、装饰 Emoji、无意义渐变发光、黑遮罩、游戏化及以极简为由隐藏风险。
 
-### 对比度复核
+### 0.1 对比度基线
 
 批次 09 从 continued.png 的启用态圆盘内部取纯色像素，用 sRGB 线性化后的相对亮度计算 (亮+0.05)/(暗+0.05)。下表是观察值，不是新令牌。抗锯齿边缘不参与取样。
 
@@ -73,4 +76,16 @@ MainActivity 无权限提供允许访问与系统设置，部分授权可管理�
 |临时收藏|#F2B942|#F8F2E4|1.60:1|
 |保留|#36B878|#E7F2E9|2.21:1|
 
-三项均低于 3:1 图形目标。后续优先单独定义启用图标前景，保留方向色语义，避免连带加深粒子或误改判定。复测实际合成后颜色、禁用态辨识及暗环境观感。
+三项原值均低于 3:1 图形目标，0.2 的复测见下表。
+
+### 0.2 操作盘复测
+
+批次 10 在同一 AVD 会话用 before.png 与 after.png 对照，measure.py 按三个圆盘内部出现频率最高的底色、其次的实心笔画测量。以下底色为实际合成结果。应用从主题独立取图标前景，禁止为图标对比度统一加深粒子、圆盘或禁用图标。
+
+|启用图标|笔画|圆盘底|对比度|
+|---|---|---|---|
+|removeIcon|#D33E39|#F8E8E5|3.91:1|
+|starIcon|#A36C08|#F8F2E4|4.00:1|
+|saveIcon|#188353|#E7F2E9|4.14:1|
+
+本组达到 3:1 图形目标。暗环境、色觉差异和读屏体验需分别验证。

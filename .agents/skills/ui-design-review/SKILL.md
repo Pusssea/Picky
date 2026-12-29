@@ -16,3 +16,5 @@ Let the layout do the explaining. Make it visual.
 ## 证据定位
 
 本地 delivery/v02-b07/headers.png、sides.png 检查粒子边界，v02-b08/verify0.png、verify1.png、verifyUndo.png 检查图与计数。v02-b08/photo1.png 是失败样本。v02-b09/narrow.png、scroll.png、range.png 用于双倍字体。若证据未随仓库提供，重新采集，不能用文件名代替查看。
+
+0.2 候选版的操作盘参考图见 delivery/v02-b10/disks.png（上旧下新），测量数据见 contrast.csv。禁止用旧版截图代表新安装包。

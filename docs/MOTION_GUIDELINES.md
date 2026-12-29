@@ -1,6 +1,6 @@
 # Picky 整理动效契约
 
-对应 c5ad7bb。以下相对 app/src/main/java/com/picky/ui/。W、H 是 SortScreen 中实测的照片手势容器宽高（px），不是全屏。d 为 px/dp。下文 C 表示限制至 [0,1]，S(t)=t²(3−2t)。
+对应 0.2 候选版 92c624b，动效沿用 c5ad7bb。操作盘启用图标前景独立于粒子方向色。以下相对 app/src/main/java/com/picky/ui/。W、H 是 SortScreen 中实测的照片手势容器宽高（px），不是全屏。d 为 px/dp。下文 C 表示限制至 [0,1]，S(t)=t²(3−2t)。
 
 ## 输入、方向和触觉
 

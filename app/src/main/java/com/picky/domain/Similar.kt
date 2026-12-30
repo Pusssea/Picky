@@ -53,4 +53,13 @@ class SimilarGroups {
     }
 
     fun result(): List<List<Photo>> = groups.map { it.toList() }
+
+    /** Freeze only published matches. Singletons can still pair with a later batch. */
+    fun drain(): List<List<Photo>> {
+        if (groups.isEmpty()) return emptyList()
+        val ready = result()
+        groups.clear()
+        bins.values.forEach { bin -> bin.removeAll { it.photos.size > 1 } }
+        return ready
+    }
 }

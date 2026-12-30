@@ -70,4 +70,44 @@ class SimilarTest {
         assertTrue(session.lastSteps().isEmpty())
         assertFalse(session.eligible(group[0]))
     }
+
+    @Test fun publishedGroupsStayFixedWhileSingletonsCanMatchLater() {
+        val matcher = SimilarGroups()
+        matcher.add(photos[0], sample(70))
+        matcher.add(photos[1], sample(73))
+        matcher.add(photos[2], sample(155))
+        val first = matcher.drain()
+        matcher.add(photos[3], sample(70))
+        matcher.add(photos[4], sample(155))
+        assertEquals(listOf(photos.take(2)), first)
+        assertEquals(listOf(listOf(photos[2], photos[4])), matcher.drain())
+        assertTrue(matcher.drain().isEmpty())
+    }
+
+    @Test fun allRemovedIsOneUndoableDecisionEvenAsLaterBatchesArrive() {
+        val s = Session()
+        val group = photos.take(3)
+        s.appendGroups(listOf(group))
+        val steps = s.matchSteps(group, group[1], Decision.REMOVE, null)
+        s.applyMatch(steps)
+        s.appendGroups(listOf(photos.slice(3..5)))
+        assertEquals(group.toSet(), s.queue(Decision.REMOVE).toSet())
+        assertEquals(steps, s.lastSteps())
+        assertEquals(photos.slice(3..5), s.matches.first())
+        assertEquals(photos.drop(6), s.candidates(Album(photos)))
+        s.mark(group[2], Decision.FAVORITE)
+        assertTrue(s.lastSteps().isEmpty())
+    }
+
+    @Test fun restoredRoundAppendsAfterHiddenGroupsWithoutMixingTheirPhotos() {
+        val s = Session()
+        photos.take(3).forEach { s.clusters[it.key] = 8 }
+        s.remaining.addAll(photos.take(2))
+        s.restoreGroups()
+        assertEquals(9, s.nextCluster)
+        assertEquals(photos.drop(3), s.candidates(Album(photos)))
+        s.appendGroups(listOf(photos.slice(3..5)))
+        assertEquals(9, s.clusters[photos[4].key])
+        assertEquals(1, s.matches.size)
+    }
 }

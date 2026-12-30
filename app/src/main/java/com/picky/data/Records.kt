@@ -54,15 +54,30 @@ class Records(context: Context) : SQLiteOpenHelper(context, "picky.db", null, 6)
         if (oldVersion < 6) addGroups(db)
     }
 
-    fun start(photos: List<Photo>, clusters: Map<String, Int> = emptyMap()) = writableDatabase.transaction {
+    private fun SQLiteDatabase.resetDeck() {
         // If an old transfer is still hidden, reconcile only its own photo later.
         execSQL("UPDATE transfers SET peers=NULL WHERE review=0")
         execSQL("DELETE FROM deck")
+    }
+
+    fun start(photos: List<Photo>) = writableDatabase.transaction {
+        resetDeck()
+        insertGroups(listOf(photos), 0)
+    }
+
+    fun appendGroups(groups: List<List<Photo>>, firstId: Int) = writableDatabase.transaction {
+        if (firstId == 1) resetDeck()
+        insertGroups(groups, firstId)
+    }
+
+    private fun SQLiteDatabase.insertGroups(groups: List<List<Photo>>, firstId: Int) {
         compileStatement("INSERT INTO deck(photo,cluster) VALUES (?,?)").use { insert ->
-            for (photo in photos) {
-                insert.bindString(1, photo.key)
-                insert.bindLong(2, clusters[photo.key]?.toLong() ?: 0L)
-                insert.executeInsert()
+            groups.forEachIndexed { index, photos ->
+                insert.bindLong(2, (firstId + index).toLong())
+                for (photo in photos) {
+                    insert.bindString(1, photo.key)
+                    insert.executeInsert()
+                }
             }
         }
     }

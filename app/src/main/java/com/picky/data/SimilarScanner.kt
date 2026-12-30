@@ -9,8 +9,10 @@ import kotlinx.coroutines.*
 import kotlin.coroutines.coroutineContext
 
 class SimilarScanner(private val resolver: ContentResolver) {
-    suspend fun scan(photos: List<Photo>, progress: (Int) -> Unit): List<List<Photo>> {
+    suspend fun scan(photos: List<Photo>, emit: suspend (Int, List<List<Photo>>) -> Unit) {
         val groups = SimilarGroups()
+        var batchSize = 12
+        var pending = 0
         for ((index, photo) in photos.withIndex()) {
             coroutineContext.ensureActive()
             val signature = try {
@@ -21,9 +23,13 @@ class SimilarScanner(private val resolver: ContentResolver) {
                 null // Missing, corrupt and newly inaccessible images stay undecided.
             }
             if (signature != null) groups.add(photo, signature)
-            if (index % 8 == 0 || index == photos.lastIndex) progress(index + 1)
+            if (++pending == batchSize || index == photos.lastIndex) {
+                val ready = groups.drain()
+                emit(index + 1, ready)
+                if (ready.isNotEmpty()) batchSize = 48
+                pending = 0
+            }
         }
-        return groups.result()
     }
 
     private fun thumbnail(photo: Photo): Signature {

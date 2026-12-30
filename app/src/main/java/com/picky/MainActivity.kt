@@ -169,7 +169,7 @@ private fun PickyApp(model: PickyModel) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text("正在查找相似照片", style = LocalStyle.current.type.titleLarge)
                 Spacer(Modifier.height(LocalStyle.current.gap))
-                LinearProgressIndicator(progress = { done.toFloat() / total })
+                LinearProgressIndicator(progress = { done.toFloat() / total.coerceAtLeast(1) })
                 Text("$done / $total")
                 TextButton(model::cancelScan) { Text("取消") }
             }

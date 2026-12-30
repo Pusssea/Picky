@@ -95,6 +95,7 @@ class PickyModel(app: Application) : AndroidViewModel(app) {
         scan?.cancel()
         val current = getApplication<Application>().access()
         if (access != current || current == Access.NONE) {
+            cancelScan()
             album = null
             grid = emptyList()
             deck = null
@@ -111,13 +112,17 @@ class PickyModel(app: Application) : AndroidViewModel(app) {
                 sorting = prefs.data.first()[resumeSort] == true
                 restored = true
             }
+            val searching = starting && scanProgress != null
+            if (scanProgress != null) cancelScan()
             session = round
             album = photos
             publish()
+            if (searching || (sorting && session.pk)) startPk()
         }
     }
 
     fun navigate(enter: Boolean) {
+        if (!enter && scanProgress != null) cancelScan()
         sorting = enter
         tab = null
         grid = emptyList()
@@ -130,26 +135,22 @@ class PickyModel(app: Application) : AndroidViewModel(app) {
 
     fun start(range: Set<Int>, pk: Boolean = false) {
         if (starting) return
+        if (pk) {
+            startPk()
+            return
+        }
         starting = true
-        analysis = operation {
+        operation {
             try {
                 val source = album ?: return@operation
                 val fresh = withContext(Dispatchers.IO) {
                     val candidates = source.photos.filter { it.month in range && session.eligible(it) }
                     if (candidates.isEmpty()) return@withContext null
-                    if (pk) {
-                        val groups = scanner.scan(candidates) { n -> scanProgress = n to candidates.size }
-                        if (groups.isEmpty()) return@withContext null
-                        val clusters = mutableMapOf<String, Int>()
-                        groups.forEachIndexed { i, group -> group.forEach { clusters[it.key] = i + 1 } }
-                        ensureActive()
-                        scanProgress = null
-                        db.start(groups.flatten(), clusters)
-                    } else db.start(candidates.shuffled())
+                    db.start(candidates.shuffled())
                     db.read(source)
                 }
                 if (fresh == null) {
-                    feedback = if (pk) "没有找到相似照片，可使用逐张整理" else "这些照片已经处理过了"
+                    feedback = "这些照片已经处理过了"
                     return@operation
                 }
                 session = fresh
@@ -157,7 +158,59 @@ class PickyModel(app: Application) : AndroidViewModel(app) {
                 navigate(true)
             } finally {
                 starting = false
-                scanProgress = null
+            }
+        }
+    }
+
+    private fun startPk() {
+        if (analysis?.isActive == true || album == null) return
+        // Resume published groups immediately, including after a cold start.
+        if (session.matches.isNotEmpty() && !sorting) navigate(true)
+        starting = !sorting
+        scanProgress = 0 to 0
+        analysis = viewModelScope.launch {
+            val worker = coroutineContext.job
+            try {
+                val candidates = writes.withLock {
+                    val source = album ?: return@launch
+                    withContext(Dispatchers.Default) { session.candidates(source) }
+                }
+                scanProgress = 0 to candidates.size
+                // Never hold the writer lock while decoding or comparing thumbnails.
+                withContext(Dispatchers.IO) {
+                    scanner.scan(candidates) { count, batch ->
+                        withContext(Dispatchers.Main.immediate) {
+                            scanProgress = count to candidates.size
+                            if (batch.isNotEmpty()) writes.withLock {
+                                val ready = batch.filter { group ->
+                                    group.all { session.eligible(it) && it.key !in session.clusters }
+                                }
+                                if (ready.isEmpty()) return@withLock
+                                // Keep the database and projection together if Back races a commit.
+                                withContext(NonCancellable) {
+                                    val firstId = session.nextCluster
+                                    withContext(Dispatchers.IO) { db.appendGroups(ready, firstId) }
+                                    session.appendGroups(ready)
+                                    publish()
+                                    if (worker.isActive && starting) {
+                                        starting = false
+                                        navigate(true)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                if (starting) feedback = "没有找到相似照片，可使用逐张整理"
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                feedback = "查找中断，请重新进入 PK"
+            } finally {
+                if (worker.isActive) {
+                    starting = false
+                    scanProgress = null
+                }
             }
         }
     }

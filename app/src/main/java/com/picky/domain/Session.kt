@@ -20,6 +20,7 @@ class Session {
 
     fun restoreGroups() {
         if (!pk) return
+        lastCluster = clusters.values.maxOrNull() ?: 0
         clusters.values.groupingBy { it }.eachCountTo(groupSizes)
         val groups = remaining.groupBy { clusters.getValue(it.key) }
         remaining.clear()
@@ -33,19 +34,37 @@ class Session {
         history.mapNotNullTo(completedGroups) { clusters[it.photo.key] }
     }
 
+    private var lastCluster = 0
+    val nextCluster get() = lastCluster + 1
+
+    fun candidates(album: Album) = album.photos.filter { eligible(it) && it.key !in clusters }
+
+    fun appendGroups(groups: List<List<Photo>>) {
+        if (!pk) {
+            remaining.clear()
+            history.clear()
+        }
+        for (group in groups) {
+            val id = ++lastCluster
+            groupSizes[id] = group.size
+            for (photo in group) clusters[photo.key] = id
+            matches.addLast(group)
+            remaining.addAll(group)
+        }
+    }
+
     fun lastSteps(): List<Step> {
         val last = history.lastOrNull() ?: return emptyList()
         val cluster = clusters[last.photo.key]
         val steps = if (cluster == null) listOf(last) else
             history.takeLastWhile { clusters[it.photo.key] == cluster }
-        if (cluster != null && (steps.size < 2 || last.direction == Decision.REMOVE ||
-            steps.size != groupSizes[cluster])) return emptyList()
+        if (cluster != null && (steps.size < 2 || steps.size != groupSizes[cluster])) return emptyList()
         // Explicit recovery or filing in review must win over old history.
         return steps.takeIf { list -> list.all { (previous(it.photo) ?: Decision.KEEP) == it.mark } }.orEmpty()
     }
 
     fun matchSteps(group: List<Photo>, winner: Photo, decision: Decision, target: Folder?): List<Step> {
-        require(decision != Decision.REMOVE && group == matches.firstOrNull() && winner in group)
+        require(group == matches.firstOrNull() && winner in group)
         require(group.size in 2..9 && group.all(::eligible) && group.distinctBy { it.key }.size == group.size)
         val transfer = target?.let {
             require(decision == Decision.FAVORITE && it.accepts(winner.folder))

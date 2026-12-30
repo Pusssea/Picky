@@ -28,7 +28,8 @@ object MotionSpec {
 }
 
 /** One instance per pointer sequence. Axis hysteresis survives a brief diagonal wobble. */
-class SwipeRules(width: Float, height: Float, private val density: Float, private val strength: Float = 1f) {
+class SwipeRules(width: Float, height: Float, private val density: Float, private val strength: Float = 1f,
+                 private val allowRemove: Boolean = true) {
     private val horizontal = width * MotionSpec.horizontal * strength
     internal val verticalThreshold = height * MotionSpec.vertical * strength
     private var alongX: Boolean? = null
@@ -48,7 +49,7 @@ class SwipeRules(width: Float, height: Float, private val density: Float, privat
             else -> alongX ?: (ax >= ay)
         }
         direction = when {
-            alongX == true && x < 0 -> Decision.REMOVE
+            alongX == true && x < 0 && allowRemove -> Decision.REMOVE
             alongX == true && x > 0 -> Decision.KEEP
             alongX == false && y < 0 -> Decision.FAVORITE
             else -> null

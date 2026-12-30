@@ -55,6 +55,8 @@ class Records(context: Context) : SQLiteOpenHelper(context, "picky.db", null, 6)
     }
 
     fun start(photos: List<Photo>, clusters: Map<String, Int> = emptyMap()) = writableDatabase.transaction {
+        // If an old transfer is still hidden, reconcile only its own photo later.
+        execSQL("UPDATE transfers SET peers=NULL WHERE review=0")
         execSQL("DELETE FROM deck")
         compileStatement("INSERT INTO deck(photo,cluster) VALUES (?,?)").use { insert ->
             for (photo in photos) {
@@ -63,6 +65,10 @@ class Records(context: Context) : SQLiteOpenHelper(context, "picky.db", null, 6)
                 insert.executeInsert()
             }
         }
+    }
+
+    fun skip(keys: List<String>) = writableDatabase.transaction {
+        keys.forEach { execSQL("DELETE FROM deck WHERE direction IS NULL AND photo=?", arrayOf(it)) }
     }
 
     // Journal the authorized operation before touching MediaStore. Recovery never moves a file.
@@ -162,7 +168,8 @@ class Records(context: Context) : SQLiteOpenHelper(context, "picky.db", null, 6)
     fun confirmed(keys: List<String>) = writableDatabase.transaction {
         for (key in keys) {
             execSQL("DELETE FROM transfers WHERE photo=?", arrayOf(key))
-            writeMark(key, null)
+            // A photo restored from system trash was already reviewed.
+            writeMark(key, Decision.KEEP)
             execSQL("DELETE FROM deck WHERE photo=?", arrayOf(key))
         }
     }

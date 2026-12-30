@@ -170,16 +170,7 @@ fun SortScreen(
             } else if (options.buttons.isNotEmpty()) Spacer(Modifier.height(disk + actionPadding * 2))
             HorizontalDivider(Modifier.padding(horizontal = s.margin))
             AlbumShortcuts(folders, options, album, !motion.busy) { viewing = it.id }
-            Row(Modifier.fillMaxWidth().heightIn(min = if (compact) s.touchMin else s.secondarySize), verticalAlignment = Alignment.CenterVertically) {
-                val colors = ButtonDefaults.textButtonColors(contentColor = s.ink)
-                TextButton({ queue(Decision.REMOVE) }, Modifier.weight(1f), enabled = !motion.busy, colors = colors) {
-                    QueueCount(Decision.REMOVE, deck.trash)
-                }
-                VerticalDivider(Modifier.height(16.dp))
-                TextButton({ queue(Decision.FAVORITE) }, Modifier.weight(1f), enabled = !motion.busy, colors = colors) {
-                    QueueCount(Decision.FAVORITE, deck.stars)
-                }
-            }
+            QueueBar(deck, !motion.busy, queue)
         }
     }
 }
@@ -198,5 +189,21 @@ private fun ActionDisk(
     ) {
         Icon(icon, null, Modifier.size(if (small) 28.dp else 32.dp),
             tint = if (enabled) foreground else tint.copy(alpha = .48f))
+    }
+}
+
+@Composable
+internal fun QueueBar(deck: Deck, enabled: Boolean, queue: (Decision) -> Unit) {
+    val s = LocalStyle.current
+    val compact = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < 420
+    Row(Modifier.fillMaxWidth().heightIn(min = if (compact) s.touchMin else s.secondarySize), verticalAlignment = Alignment.CenterVertically) {
+        val colors = ButtonDefaults.textButtonColors(contentColor = s.ink)
+        TextButton({ queue(Decision.REMOVE) }, Modifier.weight(1f), enabled = enabled, colors = colors) {
+            QueueCount(Decision.REMOVE, deck.trash)
+        }
+        VerticalDivider(Modifier.height(16.dp))
+        TextButton({ queue(Decision.FAVORITE) }, Modifier.weight(1f), enabled = enabled, colors = colors) {
+            QueueCount(Decision.FAVORITE, deck.stars)
+        }
     }
 }

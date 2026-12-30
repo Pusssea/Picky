@@ -13,17 +13,19 @@ class Session {
     val remaining = ArrayDeque<Photo>()
     val history = ArrayDeque<Step>()
     val clusters = mutableMapOf<String, Int>()
+    private val groupSizes = mutableMapOf<Int, Int>()
     val pk get() = clusters.isNotEmpty()
     val matches = ArrayDeque<List<Photo>>()
     val completedGroups = mutableSetOf<Int>()
 
     fun restoreGroups() {
         if (!pk) return
+        clusters.values.groupingBy { it }.eachCountTo(groupSizes)
         val groups = remaining.groupBy { clusters.getValue(it.key) }
         remaining.clear()
-        for (group in groups.values) {
-            // A permission change can leave just one visible card. Never decide it by default.
-            if (group.size in 2..9) {
+        for ((id, group) in groups) {
+            // A partial group must not commit a second winner after access is restored.
+            if (group.size in 2..9 && group.size == groupSizes[id]) {
                 matches.add(group)
                 remaining.addAll(group)
             }
@@ -37,7 +39,7 @@ class Session {
         val steps = if (cluster == null) listOf(last) else
             history.takeLastWhile { clusters[it.photo.key] == cluster }
         if (cluster != null && (steps.size < 2 || last.direction == Decision.REMOVE ||
-            steps.size != clusters.values.count { it == cluster })) return emptyList()
+            steps.size != groupSizes[cluster])) return emptyList()
         // Explicit recovery or filing in review must win over old history.
         return steps.takeIf { list -> list.all { (previous(it.photo) ?: Decision.KEEP) == it.mark } }.orEmpty()
     }
@@ -52,6 +54,19 @@ class Session {
         return group.filterNot { it == winner }.map { Step(it, Decision.REMOVE, null) } +
             Step(winner, decision, null, transfer)
     }
+
+    fun applyMatch(steps: List<Step>) {
+        val current = matches.first()
+        check(current.size == steps.size && current.map { it.key }.toSet() == steps.map { it.photo.key }.toSet())
+        completedGroups.add(clusters.getValue(current.first().key))
+        matches.removeFirst()
+        repeat(current.size) { remaining.removeFirst() }
+        for (step in steps) {
+            history.addLast(step)
+            mark(step.photo, step.mark)
+        }
+    }
+
     private val processed = hashSetOf<String>()
     fun eligible(photo: Photo) = photo.folder?.organized != true && photo.key !in processed
     fun pending(album: Album) = Album(album.photos.filter(::eligible))

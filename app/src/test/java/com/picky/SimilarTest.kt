@@ -51,4 +51,23 @@ class SimilarTest {
         assertTrue(session.matches.isEmpty())
         assertTrue(session.eligible(photos.first()))
     }
+
+    @Test fun onlyCompleteGroupsCanCommitAndManualRescueDisablesGroupUndo() {
+        val session = Session()
+        photos.take(6).forEachIndexed { i, p -> session.clusters[p.key] = i / 3 + 1 }
+        session.remaining.addAll(photos.take(5))
+        session.restoreGroups()
+        val group = photos.take(3)
+        assertEquals(listOf(group), session.matches.toList())
+        val steps = session.matchSteps(group, group[1], Decision.FAVORITE, null)
+        session.applyMatch(steps)
+        assertEquals(steps, session.lastSteps())
+        assertEquals(listOf(group[1]), session.queue(Decision.FAVORITE).toList())
+        assertEquals(2, session.queue(Decision.REMOVE).size)
+        assertTrue(session.remaining.isEmpty())
+        assertEquals(photos.drop(3), session.pending(Album(photos)).photos)
+        session.mark(group[0], Decision.FAVORITE)
+        assertTrue(session.lastSteps().isEmpty())
+        assertFalse(session.eligible(group[0]))
+    }
 }

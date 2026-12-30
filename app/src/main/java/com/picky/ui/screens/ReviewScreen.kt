@@ -24,6 +24,11 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.picky.domain.*
 import com.picky.ui.components.*
+import com.picky.ui.animation.*
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalView
+import android.view.HapticFeedbackConstants
 import com.picky.ui.theme.LocalStyle
 import kotlinx.coroutines.launch
 
@@ -56,14 +61,15 @@ fun rememberTrashRequest(confirmed: (List<String>) -> Unit): (List<Photo>) -> Un
 
 @Composable
 fun ReviewScreen(
-    kind: Decision, photos: List<Photo>, deck: Deck?, undoEnabled: Boolean, album: Album, filedCount: Int,
+    kind: Decision, photos: List<Photo>, deck: Deck?, options: com.picky.data.Options, album: Album, filedCount: Int,
     file: (List<Photo>, Folder, Boolean) -> Unit, undoFiling: () -> Unit,
-    show: (Decision?) -> Unit, change: (Photo, Decision?) -> Unit, trash: (List<Photo>) -> Unit
+    show: (Decision?) -> Unit, change: (Photo, Decision, Decision) -> Unit, trash: (List<Photo>) -> Unit
 ) {
     val s = LocalStyle.current
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
     val removing = kind == Decision.REMOVE
+    val undoEnabled = options.undoEnabled
     var selected by rememberSaveable(kind) { mutableStateOf<String?>(null) }
     val preview = selected?.let { key -> photos.find { it.key == key } }
     var confirm by remember(photos) { mutableStateOf(false) }
@@ -86,14 +92,14 @@ fun ReviewScreen(
         selected = null
         filing = false
     }
-    fun removeFromList(photo: Photo) {
+    fun removeFromList(photo: Photo, next: Decision = Decision.KEEP) {
         resetSelection()
-        change(photo, null)
+        change(photo, kind, next)
         scope.launch {
             snackbar.currentSnackbarData?.dismiss()
-            val result = snackbar.showSnackbar(if (removing) "已移出" else "已取消收藏",
+            val result = snackbar.showSnackbar(if (!removing) "已取消收藏" else if (next == Decision.KEEP) "已保留" else "已加入临时收藏",
                 if (undoEnabled) "撤回" else null, duration = SnackbarDuration.Short)
-            if (result == SnackbarResult.ActionPerformed) change(photo, kind)
+            if (result == SnackbarResult.ActionPerformed) change(photo, next, kind)
         }
     }
     val goBack = { if (choosing || preview != null) resetSelection() else show(null) }
@@ -140,6 +146,9 @@ fun ReviewScreen(
             }
             Box(Modifier.fillMaxWidth().weight(1f)) {
                 when {
+                    preview != null && removing -> key(preview.key) {
+                        RestorePhoto(preview, options.strength, { selected = null }) { removeFromList(preview, it) }
+                    }
                     preview != null -> Box(
                         Modifier.fillMaxSize().clickable(onClickLabel = "关闭预览") { selected = null },
                         contentAlignment = Alignment.Center
@@ -193,7 +202,7 @@ fun ReviewScreen(
             } else if (removing && photos.isNotEmpty()) {
                 Box(Modifier.padding(horizontal = s.margin, vertical = s.gap)) {
                     if (preview != null) {
-                        PrimaryAction("移出列表") { removeFromList(preview) }
+                        PrimaryAction("改为保留") { removeFromList(preview) }
                     } else {
                         val count = minOf(photos.size, BatchSize)
                         val batch = if (count < photos.size) "前 " else ""
@@ -223,5 +232,37 @@ fun ReviewScreen(
                 TextButton(onClick = { confirm = false; trash(reviewed) }) { Text(if (managed) "确认移入回收站" else "继续确认") }
             }
         )
+    }
+}
+
+@Composable
+private fun RestorePhoto(photo: Photo, strength: Int, close: () -> Unit, restore: (Decision) -> Unit) {
+    val s = LocalStyle.current
+    val scope = rememberCoroutineScope()
+    val view = LocalView.current
+    val motion = remember(scope, strength) {
+        CardMotion(scope, strength / 100f, Targets(emptyList()), selection = true) {
+            view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+        }
+    }
+    var ready by remember { mutableStateOf(false) }
+    val reduced = rememberReducedMotion()
+    Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+        TextButton({ restore(Decision.FAVORITE) }, enabled = !motion.busy) {
+            Icon(s.icons.favorite, null, tint = s.starIcon)
+            Spacer(Modifier.width(6.dp))
+            Text("改为收藏", color = s.ink)
+        }
+        Box(Modifier.weight(1f).fillMaxWidth().clip(androidx.compose.ui.graphics.RectangleShape)
+            .onSizeChanged { motion.bounds = it }.swipe(motion, ready, commit = restore),
+            contentAlignment = Alignment.Center) {
+            Box(Modifier.fillMaxSize().clickable(onClick = close).graphicsLayer {
+                translationX = motion.visualOffset.x
+                translationY = motion.visualOffset.y
+            }, contentAlignment = Alignment.Center) {
+                FittedPhoto(photo.uri, "待删除照片，右滑保留，上滑收藏", onLoaded = { ready = true })
+            }
+            EdgeDust(motion, reduced, Modifier.matchParentSize())
+        }
     }
 }

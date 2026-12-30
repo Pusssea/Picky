@@ -22,8 +22,13 @@ import kotlin.math.abs
 import kotlin.math.max
 
 @Stable
-class CardMotion(private val scope: CoroutineScope, private val strength: Float, private val targets: Targets, private val haptic: () -> Unit) {
+class CardMotion(private val scope: CoroutineScope, private val strength: Float, targets: Targets,
+                 private val selection: Boolean = false, private val haptic: () -> Unit) {
+    var targets by mutableStateOf(targets)
     var bounds = IntSize.Zero
+    var cell: IntSize? = null
+    var releaseOffset = Offset.Zero
+        private set
     private var rawOffset = Offset.Zero
     var visualOffset by mutableStateOf(Offset.Zero)
         private set
@@ -54,9 +59,11 @@ class CardMotion(private val scope: CoroutineScope, private val strength: Float,
     fun begin(density: Float) {
         if (busy || bounds == IntSize.Zero) return
         busy = true
+        target = null
         rawOffset = Offset.Zero
         goldAccent = false
-        drag = SwipeRules(bounds.width.toFloat(), bounds.height.toFloat(), density, strength)
+        val area = cell ?: bounds
+        drag = SwipeRules(area.width.toFloat(), area.height.toFloat(), density, strength, allowRemove = !selection)
         velocity.resetTracking()
     }
 
@@ -68,7 +75,8 @@ class CardMotion(private val scope: CoroutineScope, private val strength: Float,
         // After crossing the upward threshold, sweep horizontally between albums.
         val aiming = targets.slots.size > 1 && rules.direction == Decision.FAVORITE &&
             -rawOffset.y >= rules.verticalThreshold
-        if (rules.move(if (aiming) 0f else rawOffset.x, rawOffset.y)) {
+        val x = if (aiming) 0f else rawOffset.x
+        if (rules.move(x, rawOffset.y)) {
             goldAccent = rules.direction == Decision.FAVORITE
             haptic()
         }
@@ -93,6 +101,13 @@ class CardMotion(private val scope: CoroutineScope, private val strength: Float,
             goldAccent = false
             emit = null
             scope.launch { settle() }
+        } else if (selection) {
+            releaseOffset = visualOffset
+            emit = null
+            progress = 0f
+            visualOffset = Offset.Zero
+            busy = false
+            commit(action)
         } else {
             val speedPx = DragPhysics.flightSpeed(action, rawOffset, rules.verticalThreshold, vx, vy)
             fly(action, speedPx, commit)
@@ -160,11 +175,13 @@ class CardMotion(private val scope: CoroutineScope, private val strength: Float,
     }
 }
 
-fun Modifier.swipe(motion: CardMotion, enabled: Boolean, commit: (Decision) -> Unit): Modifier =
+fun Modifier.swipe(motion: CardMotion, enabled: Boolean,
+                   grab: (Offset) -> Boolean = { true }, commit: (Decision) -> Unit): Modifier =
     pointerInput(motion, enabled) {
         if (!enabled) return@pointerInput
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false)
+            if (motion.busy || !grab(down.position)) return@awaitEachGesture
             val start = awaitTouchSlopOrCancellation(down.id) { change, beyondSlop ->
                 change.consume()
                 motion.begin(density)

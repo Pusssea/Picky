@@ -198,6 +198,22 @@ class PickyModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    fun skip(group: List<Photo>) {
+        operation {
+            val source = album ?: return@operation
+            if (group != session.matches.firstOrNull() || moveRequest != null) return@operation
+            session = withContext(Dispatchers.IO) {
+                db.skip(group.map { it.key })
+                db.read(source)
+            }
+            publish()
+            if (session.matches.isEmpty() && session.history.isEmpty()) {
+                navigate(false)
+                feedback = "已跳过，照片仍可逐张整理"
+            }
+        }
+    }
+
     fun pick(group: List<Photo>, winner: Photo, decision: Decision, target: Folder?) {
         operation {
             val library = album ?: return@operation
@@ -219,10 +235,9 @@ class PickyModel(app: Application) : AndroidViewModel(app) {
             moveRequest = MoveRequest(listOf(winner), undo, peers = peers)
             return
         }
-        session = withContext(Dispatchers.IO) {
-            db.resolve(winner, peers, undo)
-            db.read(library)
-        }
+        withContext(Dispatchers.IO) { db.resolve(winner, peers, undo) }
+        if (undo) session = withContext(Dispatchers.IO) { db.read(library) }
+        else session.applyMatch(steps)
         publish()
     }
 
@@ -375,9 +390,10 @@ class PickyModel(app: Application) : AndroidViewModel(app) {
         grid = if (kind == null) emptyList() else session.queue(kind).toList().asReversed()
     }
 
-    fun changeMark(photo: Photo, kind: Decision?) {
+    fun changeMark(photo: Photo, expected: Decision, decision: Decision) {
         operation {
-            val decision = kind ?: Decision.KEEP
+            if (album?.photos?.contains(photo) != true || session.eligible(photo) ||
+                (session.previous(photo) ?: Decision.KEEP) != expected) return@operation
             withContext(Dispatchers.IO) { db.changeMark(photo, decision) }
             session.mark(photo, decision)
             publish()

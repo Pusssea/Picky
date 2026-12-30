@@ -29,10 +29,10 @@ internal fun FileStarsDialog(
     val back = { if (creating && photos.isNotEmpty()) creating = false else close() }
     AlertDialog(
         onDismissRequest = back,
-        title = { Text(if (creating) "新建相册" else "存到相册") },
+        title = { Text(if (creating) "新建相册" else "存到系统相册") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(s.gap)) {
-                if (photos.isNotEmpty()) Text("将移动 ${photos.size} 张原图，成功后移出临时收藏。",
+                if (photos.isNotEmpty()) Text("将 ${photos.size} 张原图移到系统相册，成功后移出临时收藏。",
                     style = s.type.bodyMedium, color = s.muted)
                 if (creating) {
                     OutlinedTextField(input, { input = it }, singleLine = true,

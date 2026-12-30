@@ -153,7 +153,7 @@ fun ReviewScreen(
                         Modifier.fillMaxSize().clickable(onClickLabel = "关闭预览") { selected = null },
                         contentAlignment = Alignment.Center
                     ) {
-                        FittedPhoto(preview.uri, "照片预览")
+                        FittedPhoto(preview.uri, "照片预览", Modifier.previewPhoto(preview.uri))
                     }
                     photos.isEmpty() -> Notice("暂无照片")
                     else -> key(kind) {
@@ -168,7 +168,8 @@ fun ReviewScreen(
                                     enabled = checked || picked.size < BatchSize) {
                                     picked = if (it) picked + photo.key else picked - photo.key
                                 } else Modifier.clickable { selected = photo.key }
-                                Box(Modifier.aspectRatio(1f).clip(s.corners).background(s.rule).then(action)) {
+                                Box(Modifier.aspectRatio(1f).clip(s.corners).background(s.rule)
+                                    .previewPhoto(photo.uri, thumbnail = true).then(action)) {
                                     AsyncImage(photo.uri, "第 ${index + 1} 张", Modifier.fillMaxSize(),
                                         contentScale = ContentScale.Crop)
                                     if (choosing) {
@@ -191,7 +192,7 @@ fun ReviewScreen(
                         batch.map { it.folder?.volume }.distinct().size > 1
                     if (unsupported) Text("请选择同一存储中 Pictures 或 DCIM 目录下的照片。",
                         style = s.type.bodySmall, color = s.muted)
-                    PrimaryAction(if (preview == null && !choosing) "选择照片存到相册" else "存到相册",
+                    PrimaryAction(if (preview == null && !choosing) "选择照片存到系统相册" else "存到系统相册",
                         enabled = !unsupported && (!choosing || batch.isNotEmpty())) {
                         if (preview == null && !choosing) choosing = true else filing = true
                     }
@@ -260,7 +261,8 @@ private fun RestorePhoto(photo: Photo, strength: Int, close: () -> Unit, restore
                 translationX = motion.visualOffset.x
                 translationY = motion.visualOffset.y
             }, contentAlignment = Alignment.Center) {
-                FittedPhoto(photo.uri, "待删除照片，右滑保留，上滑收藏", onLoaded = { ready = true })
+                FittedPhoto(photo.uri, "待删除照片，右滑保留，上滑收藏",
+                    Modifier.previewPhoto(photo.uri), onLoaded = { ready = true })
             }
             EdgeDust(motion, reduced, Modifier.matchParentSize())
         }

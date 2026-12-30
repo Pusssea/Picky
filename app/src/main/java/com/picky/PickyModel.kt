@@ -369,7 +369,7 @@ class PickyModel(app: Application) : AndroidViewModel(app) {
         }
         val count = completed.size
         val missed = request.steps.size - count
-        val action = if (request.undo) "已移回" else "已存入相册"
+        val action = if (request.undo) "已移回" else "已存入系统相册"
         feedback = if (missed == 0) "$action $count 张" else "$action $count 张，$missed 张未确认，请核对图库"
     }
 

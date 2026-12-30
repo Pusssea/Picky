@@ -192,7 +192,7 @@ fun Modifier.swipe(motion: CardMotion, enabled: Boolean,
             var pointer = start.id
             while (true) {
                 val change = awaitDragOrCancellation(pointer)
-                if (change == null) {
+                if (change == null || change.isConsumed || change.id != start.id || currentEvent.changes.size > 1) {
                     motion.end(true, commit)
                     break
                 }

@@ -151,7 +151,7 @@ private fun WinnerSheet(photo: Photo, album: Album, dismiss: () -> Unit, commit:
                         Text("临时收藏", color = s.ink)
                     }
                 }
-                if (folders.isNotEmpty()) Text("移动原图到相册", Modifier.fillMaxWidth(), color = s.muted, style = s.type.bodySmall)
+                if (folders.isNotEmpty()) Text("移动原图到系统相册", Modifier.fillMaxWidth(), color = s.muted, style = s.type.bodySmall)
             }
             items(folders, key = { it.id }) { folder ->
                 Column(Modifier.fillMaxWidth().clickable { commit(Decision.FAVORITE, folder) }
@@ -270,7 +270,9 @@ private fun Arena(
                     }) {
                     val request = remember(photo.key) { pkRequest(context, photo) }
                     AsyncImage(request, "选择第 ${index + 1} 张", contentScale = ContentScale.Fit,
-                        modifier = Modifier.matchParentSize().graphicsLayer {
+                        modifier = Modifier.matchParentSize()
+                            .then(if (ready) Modifier.previewPhoto(photo.uri, thumbnail = true) else Modifier)
+                            .graphicsLayer {
                             alpha = when {
                                 !loaded -> 0f
                                 win || choice == null -> 1f

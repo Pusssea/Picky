@@ -88,16 +88,23 @@ fun SettingsScreen(options: Options, change: (Options) -> Unit, album: Album?, b
                     colors = SwitchDefaults.colors(checkedTrackColor = s.ink, checkedThumbColor = s.paper))
             }
             HorizontalDivider()
-            Row(Modifier.fillMaxWidth().heightIn(min = 54.dp).toggleable(options.pinchZoom, role = Role.Switch) {
-                change(options.copy(pinchZoom = it))
-            }, verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f).padding(end = s.gap)) {
-                    Text("双指缩放", style = s.type.titleMedium)
-                    Text("长按照片可临时放大，松手还原", style = s.type.bodySmall, color = s.muted)
+            Text("照片放大", style = s.type.titleMedium)
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                ZoomMode.entries.forEachIndexed { index, mode ->
+                    SegmentedButton(selected = options.zoomMode == mode,
+                        onClick = { change(options.copy(zoomMode = mode)) },
+                        shape = SegmentedButtonDefaults.itemShape(index, ZoomMode.entries.size), icon = {},
+                        colors = SegmentedButtonDefaults.colors(activeContainerColor = s.ink,
+                            activeContentColor = s.paper, inactiveContentColor = s.ink)) {
+                        Text(mode.label, style = s.type.labelMedium)
+                    }
                 }
-                Switch(options.pinchZoom, onCheckedChange = null,
-                    colors = SwitchDefaults.colors(checkedTrackColor = s.ink, checkedThumbColor = s.paper))
             }
+            Text(when (options.zoomMode) {
+                ZoomMode.PINCH -> "双指张开放大，捏合缩小，松手还原。"
+                ZoomMode.HOLD -> "单指长按放大，松手还原。"
+                ZoomMode.OFF -> "已关闭双指缩放和长按放大。"
+            }, color = s.muted, style = s.type.bodySmall)
             HorizontalDivider()
             Text("PK 点选后", style = s.type.titleMedium)
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {

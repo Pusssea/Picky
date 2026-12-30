@@ -21,6 +21,12 @@ Debug APK 在 `app/build/outputs/apk/debug/app-debug.apk`。本地交付目录 `
 - 待删除只做标记。复核后点击移入系统回收站，每批最多 200 张，需在应用内确认，是否再次弹出系统确认取决于媒体管理权限。取消保留队列。系统已回收的照片请从系统回收站恢复。
 - 退出整理页后可从首页继续。直接关闭应用后重新启动可恢复当前轮次。开启撤回时，开始新一轮前会提示清空本轮撤回历史。之前的分类结果和两个复核队列保留。
 
+## V0.4.2 照片放大
+
+在「设置 → 照片放大」选择一种方式。默认双指缩放，先碰想看的照片，双指张开看细节，捏合缩小。选择「长按放大」后，单指按住即可看图，已打开的大图还能拖动查看细节。松手回到原处。选择「关闭」停用这两种放大方式。
+
+PK、逐张整理、临时收藏、待删除和系统相册浏览共用此设置。轻点仍执行原操作，月份格子的长按划选保留。选择具体系统相册会通过 MediaStore 移动原图，需要相应的系统授权。临时收藏仍是本机标记，可以稍后再存到系统相册。
+
 ## V0.4.1 相似照片 PK
 
 - 首页显示未整理的照片。换月份、换模式或重启后，已保留、待删除、临时收藏和已归档的照片都会跳过。识别自定义相册时按 DCIM 和 Pictures 子目录名称判断，排除相机和常见自动保存目录。厂商特有目录可能误判。升级后可继承旧队列和旧版最后一轮记录，早先已被覆盖的保留历史无法找回。
@@ -60,8 +66,8 @@ Debug APK 在 `app/build/outputs/apk/debug/app-debug.apk`。本地交付目录 `
 - 「添加撤回功能」默认关闭。启用后可在整理页撤回上次决定，在临时收藏页撤回这次打开该页后最近一次存入的照片。离开临时收藏前完成批次撤回。粒子浓度可在 0% 到 150% 间调节。
 - Android 12 及以上在「设置 → 移动照片确认」按需开启媒体管理和照片位置权限。Picky 不读取位置。媒体管理权限范围也涉及移除媒体，开启后系统可能不再额外询问回收操作，应用内复核仍保留。随时可以在系统设置中关闭。未开启时批量移动可合并授权，Android 11 使用系统逐次确认。
 
-## V0.4.1 验收入口
+## V0.4.2 验收入口
 
-当前为 0.4.1 调试候选版（versionCode 6）。本地交付包 delivery/v041/Picky-0.4.1-debug.apk 需使用相同签名才能覆盖原安装。以 app/build.gradle.kts 的 versionName 为准。恢复开发先读[当前进度](docs/DEVELOPMENT_STATUS.md)。核对[设计系统](docs/DESIGN_SYSTEM.md)、[动效公式与测量](docs/MOTION_GUIDELINES.md)、[页面证据](docs/UI_REVIEW_CHECKLIST.md)。
+当前为 0.4.2 调试候选版（versionCode 7）。本地交付包 delivery/v042/Picky-0.4.2-debug.apk 需使用相同签名才能覆盖原安装。以 app/build.gradle.kts 的 versionName 为准。恢复开发先读[当前进度](docs/DEVELOPMENT_STATUS.md)。核对[设计系统](docs/DESIGN_SYSTEM.md)、[动效公式与测量](docs/MOTION_GUIDELINES.md)、[页面证据](docs/UI_REVIEW_CHECKLIST.md)。
 
 重要界面修改调用 [$ui-design-review](.agents/skills/ui-design-review/SKILL.md)，从实际安装包采集对照截图和手势录屏。隔离测试机准备好脚本要求的 0/16 会话后运行 tools/Measure-Picky.ps1，分别进行普通计时、-Record、-TailCases、-UpCases，每次指定不同的 -OutputDirectory 与正确的 -Adb 路径。该脚本会操作测试队列。新证据不覆盖既有交付，未测项单列。

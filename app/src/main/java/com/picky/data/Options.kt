@@ -3,6 +3,8 @@ package com.picky.data
 import androidx.datastore.preferences.core.*
 import com.picky.domain.*
 
+enum class ZoomMode(val label: String) { PINCH("双指缩放"), HOLD("长按放大"), OFF("关闭") }
+
 enum class PkTap(val label: String) { ASK("选择相册"), KEEP("直接保留"), STAR("临时收藏") }
 
 enum class Appearance(val label: String) { SYSTEM("跟随系统"), LIGHT("浅色"), DARK("深色") }
@@ -17,13 +19,13 @@ data class Options(
     val particles: Int = 100,
     val pkTap: PkTap = PkTap.ASK,
     val pkTrashButton: Boolean = true,
-    val pinchZoom: Boolean = true
+    val zoomMode: ZoomMode = ZoomMode.PINCH
 ) {
     fun visible(album: Album): List<Folder> = album.destinations
         .filter { pinned?.contains(it.id) ?: it.movable }.take(4)
 }
 
-private val pinch = booleanPreferencesKey("pinch_zoom")
+private val zoom = stringPreferencesKey("photo_zoom")
 private val pkTrash = booleanPreferencesKey("pk_trash_button")
 private val tapMode = stringPreferencesKey("pk_tap")
 private val undo = booleanPreferencesKey("undo_enabled")
@@ -46,11 +48,11 @@ fun Preferences.options() = Options(
     (this[intensity] ?: 100).coerceIn(0, 150),
     PkTap.entries.find { it.name == this[tapMode] } ?: PkTap.ASK,
     this[pkTrash] ?: true,
-    this[pinch] ?: true
+    ZoomMode.entries.find { it.name == this[zoom] } ?: ZoomMode.PINCH
 )
 
 fun MutablePreferences.save(options: Options) {
-    this[pinch] = options.pinchZoom
+    this[zoom] = options.zoomMode.name
     this[pkTrash] = options.pkTrashButton
     this[tapMode] = options.pkTap.name
     this[undo] = options.undoEnabled

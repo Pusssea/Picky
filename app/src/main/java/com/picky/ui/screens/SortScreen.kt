@@ -132,6 +132,8 @@ fun SortScreen(
                     ) {
                         FittedPhoto(
                             photo.uri, description = null,
+                            modifier = if (front && !motion.undoing && states[photo.key] == Load.READY)
+                                Modifier.previewPhoto(photo.uri) else Modifier,
                             onLoaded = { states[photo.key] = Load.READY },
                             onError = { states[photo.key] = Load.FAILED }
                         )

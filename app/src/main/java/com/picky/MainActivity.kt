@@ -52,7 +52,7 @@ class MainActivity : ComponentActivity() {
             PickyTheme(dark, model.options.particles) {
                 Surface(Modifier.fillMaxSize()) {
                     Box(Modifier.safeDrawingPadding(), contentAlignment = Alignment.Center) {
-                        PickyApp(model)
+                        PhotoPreviewHost(model.options.zoomMode) { PickyApp(model) }
                     }
                 }
             }

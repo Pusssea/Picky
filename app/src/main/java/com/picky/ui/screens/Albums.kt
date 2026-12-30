@@ -51,7 +51,7 @@ fun AlbumPreferences(album: Album, options: Options, change: (Options) -> Unit) 
         Text("${visible.size} / 4", style = s.type.bodyMedium, color = s.muted)
         Text("管理", color = s.accent)
     }
-    Text("上滑后对准相册可移动原图，居中松手仅临时收藏。", color = s.muted, style = s.type.bodyMedium)
+    Text("上滑对准系统相册可移动原图，居中松手仅临时收藏。", color = s.muted, style = s.type.bodyMedium)
     if (!editing) return
     val folders = remember(album) { album.destinations }
     Dialog(onDismissRequest = { editing = false }) {
@@ -166,7 +166,7 @@ fun AlbumTargets(targets: Targets, options: Options, active: Folder?, ready: Boo
             }
         }
         if (active != null && ready) {
-            Text("移动原图至 ${active.path}", Modifier.align(Alignment.CenterHorizontally)
+            Text("移至系统相册 · ${active.path}", Modifier.align(Alignment.CenterHorizontally)
                 .padding(horizontal = s.gap).padding(bottom = 6.dp), color = s.ink,
                 style = s.type.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
@@ -189,13 +189,14 @@ fun FolderScreen(folder: Folder, photos: List<Photo>, close: () -> Unit) {
         }
         if (preview != null) {
             Box(Modifier.fillMaxSize().clickable { key = null }, contentAlignment = Alignment.Center) {
-                FittedPhoto(preview.uri, "照片预览")
+                FittedPhoto(preview.uri, "照片预览", Modifier.previewPhoto(preview.uri))
             }
         } else LazyVerticalGrid(columns = GridCells.Adaptive(104.dp), contentPadding = PaddingValues(s.gap),
             horizontalArrangement = Arrangement.spacedBy(s.gap / 2), verticalArrangement = Arrangement.spacedBy(s.gap / 2)) {
             itemsIndexed(photos, key = { _, photo -> photo.key }) { index, photo ->
                 AsyncImage(photo.uri, "预览第 ${index + 1} 张", contentScale = ContentScale.Crop,
-                    modifier = Modifier.aspectRatio(1f).clip(s.corners).background(s.rule).clickable { key = photo.key })
+                    modifier = Modifier.aspectRatio(1f).clip(s.corners).background(s.rule)
+                        .previewPhoto(photo.uri, thumbnail = true).clickable { key = photo.key })
             }
         }
     }

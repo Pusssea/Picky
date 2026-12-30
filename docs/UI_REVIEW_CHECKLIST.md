@@ -1,5 +1,18 @@
 # Picky UI 审查清单
 
+## 0.4.3 实测记录
+
+证据相对 delivery/v043。隔离 Picky AVD 只读启动，Android 15 API 35，软件渲染、720×1520、280 dpi、字体 1.0、默认动画。16 张测试素材，另复制长图作 DCIM/Camera/doc.png。旧版 0.4.2 代码 2c1b9b3，baselineHash.txt 核对 ED3531E6 前缀。最终包 4531f87，installed.txt 核对 2E0AAA27 前缀。中间包 A4851AD6 仅作单独列明的证据。
+
+|场景|结果与证据|
+|---|---|
+|入口与布局|original、oldQueue、oldStars、oldAlert、refDialog、oldOptions 对照 newStart、newQueue、newStars、newAsk、newFiling、newPrefs。最终包入口、取消和相册说明可见。|
+|回收确认与拒绝|中间包系统弹窗按返回未关闭，后续模拟点击误触允许，仅 4 张隔离测试图进入 Android 回收站。settings.png、visibleFiles.txt、checkTrash、searched 与 result.db 验证回读和按文件名查询。重启只读 AVD 后 reset.txt 与 before.txt 一致。最终包 newAsk → request → 明确点 DENY → denied，reset.db 和 denied.db 均待删 4、临时收藏 2，denied.txt 与 before.txt 一致。最终包未再次允许回收。|
+|长图、拖动和撤回|long → small → threshold → reverse，1000000036#82 仍未处理，0/1。top → moveDialog → moved → folder，授权后仅 doc.png 从 DCIM/Camera/ 移到 Pictures/PickyTest/，进度 1/1。lookup 与 lookupDoc 搜索和 moved.txt 一致。undone、returned.db、returned.txt 验证撤回到 0/1，17 条媒体记录恢复基线。|
+|只读保护|仅模拟同名目录，额外复制一张咖啡图 demo.png，1000000039#94。sharedHome、shareA → shareQueue → shareAsk，待删 5 张中 1 张标为只读，复核 4 张，取消。shareDetail → shareConverted → shareStars → protected，改收藏后移动禁用，wide、normal 横竖屏恢复。withShare.txt 显示相对基线只多该测试图。|
+
+审查单 1–20 依据上述原尺寸与缩略图核对信息、数字和布局，21–26 按表检查交互和风险。未新增图标或手势。未测华为原生图库及兼容层、其他厂商、部分授权与进程中断、超大图库、极端字号、深色、读屏、PK 只读提示、真机帧时间、高刷和触感。模拟路径仅能验证应用内保护。
+
 ## 0.4.2 实测记录
 
 证据相对 delivery/v042。隔离 Picky AVD 只读启动，Android 15 API 35 软件渲染，720×1520、280 dpi、字体 1.0，系统默认动画，长按 400ms，横屏 1520×720。16 张原测试图，Camera 中另放 9 份猫图和一张长截图，均为模拟器测试素材。快照预装 0.1，先覆盖安装 0.4.1（1bceeca）核对 baselineHash.txt 的 95DEE2C6 前缀，最终安装 2c1b9b3 核对 installed.txt。双指由独立测试包向本应用注入双指触控序列，仅用于此次模拟器检查。中间包的单开关方案已由下表的三个模式替代。

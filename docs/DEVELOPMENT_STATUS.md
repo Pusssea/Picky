@@ -1,3 +1,11 @@
+# Picky V0.4.3 调试候选版
+
+源码 4531f87，数据层 41a3eea。交付 delivery/v043/Picky-0.4.3-debug.apk，versionCode 8。SHA-256 2E0AAA2789592EF5F5991334F876AB55950AA613D7FF7FACB327C5CF8CB38214。APK v2 验签通过，隔离模拟器安装哈希一致。离线 testDebugUnitTest、assembleDebug、lintDebug 成功，48 项单测通过，lint 无问题。见 build-final.log、signature.txt、installed.txt、tests.csv 与 UI_REVIEW_CHECKLIST.md。
+
+0.4.2 在回收请求返回成功后直接确认整批。0.4.3 按卷、URI、创建代次和源目录预检，返回后显式查询含回收站的 MediaStore 记录，只确认同一标识且 IS_TRASHED 为 1 的待删项。查询失败、权限不足或取消时保留本地记录。沿用 SQLite v6。设置新增只读查询，不追溯操作归因，不重放旧请求。相册仍以 Android 目录为准。
+
+华为文档所述 Pictures/oh_pictures 按目录保护，不启用品牌判断。兼容环境的原生图库同步尚未验证，APK 无法单独保证跨环境联动。未在用户设备安装或操作照片。
+
 # Picky V0.4.2 调试候选版
 
 源码 2c1b9b3，前序 b900980。交付 delivery/v042/Picky-0.4.2-debug.apk，versionCode 7。SHA-256 ED3531E6B4D796203826FAA72427CF5FFA6139C92A70E2CE60E54571BA6293D1。APK v2 验签通过，模拟器安装哈希一致。离线 testDebugUnitTest、assembleDebug、lintDebug 成功，44 项单测通过，lint 无问题。见 build-modes.log、signature.txt、installed.txt、tests.csv 及 UI_REVIEW_CHECKLIST.md。

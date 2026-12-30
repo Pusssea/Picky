@@ -39,7 +39,6 @@ fun MonthsScreen(
     settings: () -> Unit, resume: Deck?, queue: (Decision) -> Unit, continueSort: () -> Unit, start: (Set<Int>, Boolean) -> Unit
 ) {
     val s = LocalStyle.current
-    var pk by rememberSaveable { mutableStateOf(resume?.match != null) }
     var selected by rememberSaveable { mutableStateOf<Int?>(null) }
     var selection by rememberSaveable { mutableStateOf(intArrayOf()) }
     val range = selection.toSet().intersect(album.months.keys)
@@ -59,15 +58,15 @@ fun MonthsScreen(
                 }
                 HorizontalDivider(color = s.ink)
                 if (year != 0) {
-                    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(top = s.gap)) {
-                        listOf("逐张整理", "相似照片 PK").forEachIndexed { i, label ->
-                            SegmentedButton(selected = pk == (i == 1), onClick = { pk = i == 1 },
-                                shape = SegmentedButtonDefaults.itemShape(i, 2), icon = {},
-                                colors = SegmentedButtonDefaults.colors(activeContainerColor = s.ink,
-                                    activeContentColor = s.paper, inactiveContentColor = s.ink)) {
-                                Text(label, style = s.type.titleSmall)
-                            }
-                        }
+                    OutlinedButton(onClick = { start(emptySet(), true) },
+                        modifier = Modifier.fillMaxWidth().padding(top = s.gap).heightIn(min = s.touchMin),
+                        shape = s.corners, colors = ButtonDefaults.outlinedButtonColors(contentColor = s.ink)) {
+                        val pending = (resume?.groupsTotal ?: 0) - (resume?.groupsDone ?: 0)
+                        Text(if (pending > 0) "继续相似照片 PK" else "相似照片 PK", style = s.type.titleMedium)
+                        Spacer(Modifier.weight(1f))
+                        if (pending > 0) Text("剩 $pending 组", Modifier.padding(end = s.gap),
+                            color = s.muted, style = s.type.bodyMedium)
+                        Box(Modifier.graphicsLayer { rotationZ = 180f }) { Icon(s.icons.back, null) }
                     }
                 }
                 if (year == 0) {
@@ -102,7 +101,7 @@ fun MonthsScreen(
             }
         }
         HorizontalDivider()
-        val continuing = range.isEmpty() && resume != null && (resume.match != null) == pk &&
+        val continuing = range.isEmpty() && resume != null && resume.match == null &&
             resume.done < resume.total
         if (resume != null && (resume.trash > 0 || resume.stars > 0)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -125,21 +124,20 @@ fun MonthsScreen(
                     Text(label, Modifier.weight(1f), style = s.type.bodyMedium)
                     Text("$count 张", style = s.type.bodyMedium, color = s.muted)
                 } else {
-                    Text(if (pk) "上次 PK" else "上次整理", Modifier.weight(1f), color = s.muted)
-                    Text(if (pk) "${resume?.groupsDone} / ${resume?.groupsTotal} 组" else "${resume?.done} / ${resume?.total}")
+                    Text("上次整理", Modifier.weight(1f), color = s.muted)
+                    Text("${resume?.done} / ${resume?.total}")
                 }
             }
         } else Spacer(Modifier.height(48.dp))
         if (year != 0 || continuing) PrimaryAction(
             when {
-                continuing -> if (pk) "继续 PK" else "继续整理"
+                continuing -> "继续整理"
                 range.isEmpty() -> "选择月份"
-                pk -> "查找相似照片"
                 else -> "开始整理"
             },
             enabled = count > 0 || continuing
         ) {
-            if (range.isNotEmpty()) start(range, pk) else continueSort()
+            if (range.isNotEmpty()) start(range, false) else continueSort()
         }
         Spacer(Modifier.height(s.gap))
     }

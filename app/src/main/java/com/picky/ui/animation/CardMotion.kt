@@ -23,7 +23,8 @@ import kotlin.math.max
 
 @Stable
 class CardMotion(private val scope: CoroutineScope, private val strength: Float, targets: Targets,
-                 private val selection: Boolean = false, private val haptic: () -> Unit) {
+                 private val selection: Boolean = false, private val allowRemove: Boolean = !selection,
+                 private val haptic: () -> Unit) {
     var targets by mutableStateOf(targets)
     var bounds = IntSize.Zero
     var cell: IntSize? = null
@@ -63,7 +64,7 @@ class CardMotion(private val scope: CoroutineScope, private val strength: Float,
         rawOffset = Offset.Zero
         goldAccent = false
         val area = cell ?: bounds
-        drag = SwipeRules(area.width.toFloat(), area.height.toFloat(), density, strength, allowRemove = !selection)
+        drag = SwipeRules(area.width.toFloat(), area.height.toFloat(), density, strength, allowRemove = allowRemove)
         velocity.resetTracking()
     }
 

@@ -169,8 +169,10 @@ private fun PickyApp(model: PickyModel) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text("正在查找相似照片", style = LocalStyle.current.type.titleLarge)
                 Spacer(Modifier.height(LocalStyle.current.gap))
-                LinearProgressIndicator(progress = { done.toFloat() / total.coerceAtLeast(1) })
-                Text("$done / $total")
+                if (total > 0) {
+                    LinearProgressIndicator(progress = { done.toFloat() / total })
+                    Text("$done / $total")
+                } else LinearProgressIndicator()
                 TextButton(model::cancelScan) { Text("取消") }
             }
         }
@@ -184,7 +186,7 @@ private fun PickyApp(model: PickyModel) {
         }
         model.sorting && deck != null -> key(model.revision) {
             if (deck.match != null) PkScreen(deck, album, model.options, back, openSettings, model::show,
-                model::pick, model::skip, { model.undo(deck.previous?.first) })
+                model::pick, progress != null, { model.undo(deck.previous?.first) })
             else SortScreen(deck, back, model::show, model.options, openSettings, album,
                 { decision, target -> model.decide(deck.upcoming.firstOrNull(), decision, target) },
                 { model.undo(deck.previous?.first) })
@@ -195,7 +197,7 @@ private fun PickyApp(model: PickyModel) {
             if (remaining == null) CircularProgressIndicator()
             else MonthsScreen(remaining, model.access == Access.PARTIAL, request, openSettings, deck,
                 model::show, { model.navigate(true) }) { selected, pk ->
-                if (deck != null && deck.done > 0 && model.options.undoEnabled)
+                if (deck != null && deck.previous != null && model.options.undoEnabled && !(pk && deck.match != null))
                     replacement = selected to pk else model.start(selected, pk)
             }
         }

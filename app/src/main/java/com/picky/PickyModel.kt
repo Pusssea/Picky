@@ -251,22 +251,6 @@ class PickyModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun skip(group: List<Photo>) {
-        operation {
-            val source = album ?: return@operation
-            if (group != session.matches.firstOrNull() || moveRequest != null) return@operation
-            session = withContext(Dispatchers.IO) {
-                db.skip(group.map { it.key })
-                db.read(source)
-            }
-            publish()
-            if (session.matches.isEmpty() && session.history.isEmpty()) {
-                navigate(false)
-                feedback = "已跳过，照片仍可逐张整理"
-            }
-        }
-    }
-
     fun pick(group: List<Photo>, winner: Photo, decision: Decision, target: Folder?) {
         operation {
             val library = album ?: return@operation

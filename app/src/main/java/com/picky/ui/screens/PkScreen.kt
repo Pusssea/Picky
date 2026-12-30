@@ -19,6 +19,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.*
@@ -42,7 +43,7 @@ private data class Choice(val winner: Photo, val action: Decision?, val folder: 
 fun PkScreen(
     deck: Deck, album: Album, options: Options, back: () -> Unit, settings: () -> Unit,
     queue: (Decision) -> Unit, pick: (List<Photo>, Photo, Decision, Folder?) -> Unit,
-    skip: (List<Photo>) -> Unit, undo: () -> Unit
+    scanning: Boolean, undo: () -> Unit
 ) {
     val s = LocalStyle.current
     val group = requireNotNull(deck.match)
@@ -56,6 +57,8 @@ fun PkScreen(
     key(group) {
         var choice by remember { mutableStateOf<Choice?>(null) }
         var aiming by remember { mutableStateOf(false) }
+        var ready by remember { mutableStateOf(false) }
+        var removing by remember { mutableStateOf(false) }
         val locked = choice != null || aiming
         val reduced = rememberReducedMotion()
         val animation = remember { Animatable(0f) }
@@ -78,8 +81,11 @@ fun PkScreen(
                 Tool(s.icons.back, "返回", !locked, onClick = back)
                 if (options.undoEnabled) Tool(Icons.Outlined.Settings, "设置", !locked, onClick = settings)
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("PK   ${min(deck.groupsDone + 1, deck.groupsTotal)} / ${deck.groupsTotal}", style = s.type.titleMedium)
-                    Box(Modifier.padding(top = 5.dp).width(108.dp).height(2.dp).background(s.rule)) {
+                    val current = min(deck.groupsDone + 1, deck.groupsTotal)
+                    Text(if (scanning) "PK   第 $current 组" else "PK   $current / ${deck.groupsTotal}", style = s.type.titleMedium)
+                    val bar = Modifier.padding(top = 5.dp).width(108.dp).height(2.dp)
+                    if (scanning) LinearProgressIndicator(bar, color = s.accent, trackColor = s.rule)
+                    else Box(bar.background(s.rule)) {
                         Box(Modifier.fillMaxHeight().fillMaxWidth(deck.groupsDone.toFloat() / max(1, deck.groupsTotal))
                             .background(s.accent))
                     }
@@ -90,14 +96,25 @@ fun PkScreen(
                 } else Tool(Icons.Outlined.Settings, "设置", !locked, onClick = settings)
             }
             Box(Modifier.weight(1f).fillMaxWidth()) {
-                if (group.isEmpty()) Notice("已完成 ${deck.groupsDone} 组 PK", "返回月份", back)
-                else Arena(group, options, album, choice, animation.asState(), reduced, { aiming = it }, ::submit)
+                if (group.isEmpty()) {
+                    Notice(if (scanning) "正在查找下一组…" else "已完成 ${deck.groupsDone} 组 PK", "返回月份", back)
+                } else Arena(group, options, album, choice, animation.asState(), reduced,
+                    { aiming = it }, { ready = it }, { removing = it }, ::submit)
             }
             if (group.isNotEmpty()) {
-                Row(Modifier.fillMaxWidth().padding(horizontal = s.margin), verticalAlignment = Alignment.CenterVertically) {
-                    Text("选一张留下，其余进入待删除", Modifier.weight(1f),
-                        color = s.muted, style = s.type.bodyMedium)
-                    TextButton({ skip(group) }, enabled = !locked) { Text("跳过本组") }
+                val all = removing || choice?.action == Decision.REMOVE
+                Row(Modifier.fillMaxWidth().heightIn(min = s.touchMin).padding(horizontal = s.margin),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Text(if (all) "本组 ${group.size} 张全部加入待删除" else "点选留一张，左滑整组待删",
+                        Modifier.weight(1f), color = if (all) lerp(s.removeIcon, s.ink, .15f) else s.muted, style = s.type.bodyMedium)
+                    if (options.pkTrashButton) {
+                        IconButton(onClick = { submit(Choice(group.last(), Decision.REMOVE, null, Offset.Zero)) },
+                            enabled = ready && !locked,
+                            colors = IconButtonDefaults.filledIconButtonColors(
+                                containerColor = s.remove.copy(alpha = .10f), contentColor = s.removeIcon)) {
+                            Icon(s.icons.trash, "全部删除，将本组 ${group.size} 张加入待删除")
+                        }
+                    }
                 }
             }
             HorizontalDivider(Modifier.padding(horizontal = s.margin))
@@ -172,14 +189,15 @@ private fun rectangles(size: IntSize, count: Int, gap: Float, ratio: Float): Lis
 @Composable
 private fun Arena(
     photos: List<Photo>, options: Options, album: Album, choice: Choice?, fraction: State<Float>,
-    reduced: Boolean, aiming: (Boolean) -> Unit, submit: (Choice) -> Unit
+    reduced: Boolean, aiming: (Boolean) -> Unit, loadedGroup: (Boolean) -> Unit,
+    removing: (Boolean) -> Unit, submit: (Choice) -> Unit
 ) {
     val s = LocalStyle.current
     val view = LocalView.current
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val motion = remember(scope, options.strength) {
-        CardMotion(scope, options.strength / 100f, Targets(emptyList()), selection = true) {
+        CardMotion(scope, options.strength / 100f, Targets(emptyList()), selection = true, allowRemove = true) {
             view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
         }
     }
@@ -188,8 +206,11 @@ private fun Arena(
     val samples = remember { mutableStateMapOf<String, Dissolve>() }
     var failed by remember { mutableStateOf(false) }
     var grabbed by remember { mutableIntStateOf(-1) }
-    val ready = ratios.size == photos.size && choice == null
+    val ready = !failed && ratios.size == photos.size && choice == null
     LaunchedEffect(motion.busy) { aiming(motion.busy) }
+    LaunchedEffect(ready) { loadedGroup(ready) }
+    val removingGroup = motion.emit == Decision.REMOVE && motion.progress >= 1f
+    LaunchedEffect(removingGroup) { removing(removingGroup) }
     BoxWithConstraints(Modifier.fillMaxSize().clipToBounds().onSizeChanged { motion.bounds = it }) {
         val size = IntSize(constraints.maxWidth, constraints.maxHeight)
         val density = LocalDensity.current
@@ -214,13 +235,14 @@ private fun Arena(
         }
         val choose by rememberUpdatedState(submit)
         Box(Modifier.matchParentSize().swipe(motion, ready, { grab(it) }) { direction ->
-            if (grabbed in photos.indices && direction != Decision.REMOVE) {
+            if (grabbed in photos.indices) {
                 choose(Choice(photos[grabbed], direction, motion.target, motion.releaseOffset))
             }
         }) {
             photos.forEachIndexed { index, photo ->
                 val rect = cells[index]
-                val win = choice?.winner == photo
+                val selected = choice?.winner == photo
+                val win = selected && choice?.action != Decision.REMOVE
                 val moving = grabbed == index && motion.busy
                 val ratio = ratios[photo.key] ?: 1f
                 val width = min(rect.width, rect.height * ratio).coerceAtLeast(1f)
@@ -235,6 +257,7 @@ private fun Arena(
                         val lift = if (win) FastOutSlowInEasing.transform(fraction.value) else 0f
                         val offset = when {
                             win && !reduced -> requireNotNull(choice).offset * (1f - lift) + (center - rect.center) * lift
+                            selected && !reduced -> requireNotNull(choice).offset
                             moving -> motion.visualOffset
                             else -> Offset.Zero
                         }
@@ -278,7 +301,7 @@ private fun Arena(
                     if (!win && choice != null && !reduced) samples[photo.key]?.Draw(fraction, Modifier.matchParentSize())
                 }
             }
-            if (failed) Text("有照片无法显示，请跳过本组", Modifier.align(Alignment.Center)
+            if (failed) Text("有照片无法显示，请返回逐张整理", Modifier.align(Alignment.Center)
                 .background(s.paper, s.corners).padding(s.gap))
             else if (ratios.size < photos.size) CircularProgressIndicator(Modifier.align(Alignment.Center))
         }

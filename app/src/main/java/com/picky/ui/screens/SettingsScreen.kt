@@ -100,6 +100,16 @@ fun SettingsScreen(options: Options, change: (Options) -> Unit, album: Album?, b
                     }
                 }
             }
+            Row(Modifier.fillMaxWidth().heightIn(min = 54.dp).toggleable(options.pkTrashButton, role = Role.Switch) {
+                change(options.copy(pkTrashButton = it))
+            }, verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("PK 全部删除按钮", style = s.type.titleMedium)
+                    Text("关闭后仍可左滑将整组加入待删除", color = s.muted, style = s.type.bodySmall)
+                }
+                Switch(options.pkTrashButton, onCheckedChange = null,
+                    colors = SwitchDefaults.colors(checkedTrackColor = s.ink, checkedThumbColor = s.paper))
+            }
             HorizontalDivider()
             Text("底部点按操作", style = s.type.titleMedium)
             Column {

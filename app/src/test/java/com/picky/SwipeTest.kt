@@ -63,7 +63,7 @@ class SwipeTest {
         assertNull(rules.release(0f, 0f))
     }
 
-    @Test fun leftDoesNotSelectOrStarInPkAndRecovery() {
+    @Test fun leftDoesNotSelectOrStarInRecovery() {
         val pick = SwipeRules(220f, 360f, 2f, allowRemove = false)
         assertFalse(pick.move(-190f, -100f))
         assertNull(pick.release(-4000f, -2000f))
@@ -73,5 +73,15 @@ class SwipeTest {
         assertEquals(FAVORITE, pick.release(0f, 0f))
         pick.move(1f, 90f)
         assertNull(pick.release(0f, 0f))
+    }
+
+    @Test fun pkCanReverseFromRemoveToKeepAndCancelBelowThreshold() {
+        val pk = SwipeRules(300f, 400f, 2f, allowRemove = true)
+        assertTrue(pk.move(-100f, 6f))
+        assertEquals(REMOVE, pk.release(0f, 0f))
+        pk.move(-40f, 0f)
+        assertNull(pk.release(0f, 0f))
+        assertFalse(pk.move(110f, 4f))
+        assertEquals(KEEP, pk.release(0f, 0f))
     }
 }

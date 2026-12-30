@@ -82,10 +82,6 @@ class Records(context: Context) : SQLiteOpenHelper(context, "picky.db", null, 6)
         }
     }
 
-    fun skip(keys: List<String>) = writableDatabase.transaction {
-        keys.forEach { execSQL("DELETE FROM deck WHERE direction IS NULL AND photo=?", arrayOf(it)) }
-    }
-
     // Journal the authorized operation before touching MediaStore. Recovery never moves a file.
     fun prepare(step: Step, undo: Boolean, review: Boolean = false, peers: List<String> = emptyList()) {
         val path = requireNotNull(step.transfer)
@@ -142,8 +138,8 @@ class Records(context: Context) : SQLiteOpenHelper(context, "picky.db", null, 6)
         else execSQL("INSERT OR REPLACE INTO marks VALUES (?,?)", arrayOf(key, kind.name))
     }
 
-    // Commit only the cards displayed when the winner was picked. The journal also
-    // carries these keys so interrupted MediaStore moves can finish the same group.
+    // The last step anchors undo. For an all-remove decision it also has REMOVE.
+    // Persist only the keys displayed to the user, never a later scan batch.
     fun resolve(winner: Step, peers: List<String>, undo: Boolean) = writableDatabase.transaction {
         for (key in peers) {
             if (undo) {

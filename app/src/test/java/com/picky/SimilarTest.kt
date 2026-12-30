@@ -110,4 +110,21 @@ class SimilarTest {
         assertEquals(9, s.clusters[photos[4].key])
         assertEquals(1, s.matches.size)
     }
+
+    @Test fun recoveredGroupCannotBeRemovedAgainOrPartlyUndone() {
+        val group = photos.take(3)
+        val s = Session()
+        s.appendGroups(listOf(group))
+        s.applyMatch(s.matchSteps(group, group.first(), Decision.REMOVE, null))
+        assertTrue(runCatching { s.matchSteps(group, group.first(), Decision.REMOVE, null) }.isFailure)
+        val partial = Session()
+        partial.clusters.putAll(s.clusters)
+        s.history.take(2).forEach {
+            partial.history.add(it)
+            partial.mark(it.photo, it.mark)
+        }
+        partial.restoreGroups()
+        assertTrue(partial.lastSteps().isEmpty())
+        assertEquals(2, partial.queue(Decision.REMOVE).size)
+    }
 }

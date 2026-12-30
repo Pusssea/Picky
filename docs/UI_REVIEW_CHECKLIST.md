@@ -8,6 +8,19 @@
 
 设置检查主题切换、校准取消与应用、三个操作开关及冷启动持久化。记录在 delivery/v03。
 
+## 0.3 实测记录
+
+证据相对 delivery/v03。Android 15 API 35，Picky 隔离只读 AVD，720×1520、280 dpi、字体 1.0，动画系统默认，软件渲染。0.2 的 16 张 PickyTest 隔离素材另加两张副本用于 Trips 和 Family，未操作用户图库。
+
+|检查|结论及证据|
+|---|---|
+|月份与网格|通过。旧 monthsOld、rangeOld。最终 finalDiscrete 点一三月得两张，finalSweep 长按来回，emptySkipped 再划过四至六月得五个月六张，无图五月未选。crossYear、rotated、afterRotation 跨年并进入设置返回、旋转后仍为六个月八张。|
+|主题和力度|阶段 79a87a8 通过。settings、dark、calibration、applied、restored 记录深色、示例校准 79% 和关闭待删按钮，强停重启保留。最终 finalSettings 恢复跟随系统、100% 与三个开关。其余两个开关及系统自动切换未单独实测。|
+|照片与方向|通过。旧 baseline 和最终 finalDeck 均为 long.png，进度 0/1。target 高亮 Trips，显示目标路径。反向 reversed 与 finalDeck 像素一致，未过线 short 与 centerUndo 一致。center 居中上滑 1/1、临时收藏 2→3，撤销回到 0/1、2，待删保持 4。|
+|相册颜色与预览|通过。阶段包 manageAlbums、palette、modified、chosenDeck、tripFolder、tripPreview，隐藏 PickyTest、Trips 改紫色、预览测试咖啡图。最终 finalDeck、target 保留选择和色点。|
+|原图移动与撤销|通过。阶段包 left、right、permission、denied 验证目标切换与拒绝，before.txt 和 denied.txt 一致。moved、afterMoveRestart、undoRequest、restoredMove 验证冷启动后撤销。最终 finalSystem、finalMoved、finalUndo 对照同名 txt，仅 long.png 从 Pictures/PickyTest/ 移至 Pictures/Trips/，ID 1000000019、generation 6 不变。撤销后 finalUndo.txt 与 before.txt 完全一致。|
+|其余风险|真机触感、高刷、帧时间、大库、跨设备兼容、同名冲突、移动写入瞬间杀进程、部分权限变化、减动效和大字体待验。未操作回收站。|
+
 ## 0.2 历史基线
 
 批次 08，Android 15 Picky 只读 AVD，证据相对 delivery/v02-b08。默认 720×1520，窄屏 576×1520、字体 2.0，横屏 1520×720。每次改动用同一测试图库复查。

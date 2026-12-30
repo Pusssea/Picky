@@ -1,3 +1,9 @@
+# Picky V0.3 调试候选版
+
+应用源码 a09bde3，前序 160d56e 月份多选与 79a87a8 设置。交付 delivery/v03/Picky-0.3-debug.apk，SHA-256 5DAA6EB8BB2A02DF006327126D03D3C4C99CCDB4B063FD1F7F01AFF506FF5665。离线 testDebugUnitTest、assembleDebug、lintDebug 成功，23 项单测通过，lint 无问题。最终构建见 build-candidate.log，v2 验签和模拟器安装哈希见 signature.txt、installed.txt。基线重新覆盖安装 v02-b11 并核对 18F23AA4 开头的哈希。各阶段截图和未测项见 UI_REVIEW_CHECKLIST.md。
+
+按用户确认，本版新增仅对明确选中的目标执行原图移动，单张请求系统写入授权。撤销使用原目录再次请求，取消不推进。数据库 v3 迁移保留旧队列与历史。MediaStore 与 SQLite 之间使用待确认记录，恢复只核对路径，不自动发起文件操作。旧版冷启动连续撤销等待时间未专门优化。真机、大图库及异常恢复仍待验。
+
 # Picky V0.2 开发记录
 
 ## 批次 11 · 冷启动撤销诊断

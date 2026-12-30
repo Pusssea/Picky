@@ -176,11 +176,16 @@ class Records(context: Context) : SQLiteOpenHelper(context, "picky.db", null, 6)
 
     fun changeMark(photo: Photo, kind: Decision?) = writableDatabase.writeMark(photo.key, kind)
 
+    fun markedKeys(): Set<String> = readableDatabase.rawQuery("SELECT photo FROM marks", null).use {
+        buildSet { while (it.moveToNext()) add(it.getString(0)) }
+    }
+
     fun confirmed(keys: List<String>) = writableDatabase.transaction {
         for (key in keys) {
+            // A later review decision wins over a delayed activity result.
+            if (update("marks", android.content.ContentValues().apply { put("kind", Decision.KEEP.name) },
+                    "photo=? AND kind=?", arrayOf(key, Decision.REMOVE.name)) != 1) continue
             execSQL("DELETE FROM transfers WHERE photo=?", arrayOf(key))
-            // A photo restored from system trash was already reviewed.
-            writeMark(key, Decision.KEEP)
             execSQL("DELETE FROM deck WHERE photo=?", arrayOf(key))
         }
     }

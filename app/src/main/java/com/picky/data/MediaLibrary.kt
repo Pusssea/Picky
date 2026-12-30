@@ -1,12 +1,14 @@
 package com.picky.data
 
 import android.Manifest.permission.*
+import android.content.ContentResolver
 import android.content.ContentUris
 import android.content.Context
 import android.content.ContentValues
 import android.net.Uri
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.Bundle
 import android.provider.MediaStore
 import android.provider.MediaStore.Images.Media
 import com.picky.domain.*
@@ -63,6 +65,38 @@ class MediaLibrary(private val context: Context) {
         check(resolver.update(uri, values, "${Media.GENERATION_ADDED}=? AND ${Media.RELATIVE_PATH}=?",
             arrayOf(photo.generation.toString(), transfer.from)) == 1)
         check(currentPath() == transfer.to)
+    }
+
+    // Normal scans exclude trash. Ask explicitly and only trust exact volume/ID/generation
+    // matches. A provider may hide rows even after granting the system request.
+    suspend fun inspect(keys: Set<String>, batch: Boolean): List<MediaEntry> {
+        if (keys.isEmpty()) return emptyList()
+        val args = Bundle().apply {
+            putInt(MediaStore.QUERY_ARG_MATCH_TRASHED, MediaStore.MATCH_INCLUDE)
+            if (batch) {
+                val ids = keys.map { it.substringBeforeLast('#').substringAfterLast('/') }
+                putString(ContentResolver.QUERY_ARG_SQL_SELECTION, "${Media._ID} IN (${ids.joinToString { "?" }})")
+                putStringArray(ContentResolver.QUERY_ARG_SQL_SELECTION_ARGS, ids.toTypedArray())
+            }
+        }
+        val columns = arrayOf(Media._ID, Media.VOLUME_NAME, Media.GENERATION_ADDED,
+            Media.RELATIVE_PATH, Media.DISPLAY_NAME, Media.IS_TRASHED)
+        val cursor = context.contentResolver.query(Media.getContentUri(MediaStore.VOLUME_EXTERNAL),
+            columns, args, null) ?: error("MediaStore unavailable")
+        val result = mutableListOf<MediaEntry>()
+        cursor.use {
+            while (it.moveToNext()) {
+                coroutineContext.ensureActive()
+                val volume = it.getString(1) ?: continue
+                if (it.isNull(2) || it.isNull(5)) continue
+                val uri = ContentUris.withAppendedId(Media.getContentUri(volume), it.getLong(0))
+                val key = "$uri#${it.getLong(2)}"
+                if (key !in keys) continue
+                val folder = it.getString(3)?.takeIf(String::isNotBlank)?.let { path -> Folder(volume, path) }
+                result.add(MediaEntry(key, folder, it.getString(4).orEmpty(), it.getInt(5) == 1))
+            }
+        }
+        return result
     }
 
     suspend fun scan(): Album {

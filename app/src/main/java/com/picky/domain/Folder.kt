@@ -14,7 +14,11 @@ private val automaticFolders = setOf(
 data class Folder(val volume: String, val path: String) {
     val id = "$volume:$path"
     val name = path.trimEnd('/').substringAfterLast('/')
-    val movable = path.substringBefore('/').lowercase() in setOf("pictures", "dcim") &&
+    // Documented read-only compatibility share. Match the whole root, not album names.
+    val readOnlyShare = path.trimEnd('/').lowercase().let {
+        it == "pictures/oh_pictures" || it.startsWith("pictures/oh_pictures/")
+    }
+    val movable = !readOnlyShare && path.substringBefore('/').lowercase() in setOf("pictures", "dcim") &&
         path.endsWith('/') && path.split('/').none { it == ".." || it == "." }
 
     val suggested = movable && path.split('/').none {

@@ -44,3 +44,13 @@ class Targets(folders: List<Folder>) {
         return slots.last()
     }
 }
+
+/** A new target is one directory under Pictures, never a user-supplied path. */
+fun newAlbumFolder(volume: String, input: String): Folder? {
+    val name = input.trim()
+    if (name.isBlank() || name.startsWith('.') || name.endsWith('.') ||
+        name.toByteArray().size > 180 || name.any { it.isISOControl() || it in "/\\:*?\"<>|" }) return null
+    return Folder(volume, "Pictures/$name/").takeIf { it.suggested }
+}
+
+fun List<Photo>.canFileIn(target: Folder) = isNotEmpty() && target.suggested && all { target.accepts(it.folder) }

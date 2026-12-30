@@ -98,8 +98,15 @@ private fun PickyApp(model: PickyModel) {
             launched = false
         } else if (!launched) {
             try {
-                val uri = Uri.parse(move.step.photo.uri)
-                val intent = MediaStore.createWriteRequest(context.contentResolver, listOf(uri))
+                val uris = move.steps.map { Uri.parse(it.photo.uri) }.filter {
+                    context.checkUriPermission(it, android.os.Process.myPid(), android.os.Process.myUid(),
+                        Intent.FLAG_GRANT_WRITE_URI_PERMISSION) != android.content.pm.PackageManager.PERMISSION_GRANTED
+                }
+                if (uris.isEmpty()) {
+                    model.finishMove(true)
+                    return@LaunchedEffect
+                }
+                val intent = MediaStore.createWriteRequest(context.contentResolver, uris)
                 launched = true
                 writer.launch(IntentSenderRequest.Builder(intent.intentSender).build())
             } catch (_: Exception) {
@@ -130,6 +137,7 @@ private fun PickyApp(model: PickyModel) {
     }
     var settings by rememberSaveable { mutableStateOf(false) }
     val holder = rememberSaveableStateHolder()
+    LaunchedEffect(tab) { if (tab == null) holder.removeState("review") }
     val openSettings = { settings = true }
     LaunchedEffect(model.sorting) {
         if (model.sorting) holder.removeState("months")
@@ -157,8 +165,10 @@ private fun PickyApp(model: PickyModel) {
         album.photos.isEmpty() -> Notice("没有可访问的照片",
             if (model.access == Access.PARTIAL) "重新选择" else "刷新",
             if (model.access == Access.PARTIAL) request else model::refresh)
-        tab != null && deck != null -> ReviewScreen(tab, model.grid, deck, model.options.undoEnabled,
-            model::show, model::changeMark, trash)
+        tab != null -> holder.SaveableStateProvider("review") {
+            ReviewScreen(tab, model.grid, deck, model.options.undoEnabled, album, model.filed.size,
+                model::fileStars, model::undoFiling, model::show, model::changeMark, trash)
+        }
         model.sorting && deck != null -> key(model.revision) {
             SortScreen(deck, back, model::show, model.options, openSettings, album,
                 { decision, target -> model.decide(deck.upcoming.firstOrNull(), decision, target) },

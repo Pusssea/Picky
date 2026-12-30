@@ -8,6 +8,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.*
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.*
 import androidx.compose.material3.*
@@ -54,7 +56,8 @@ fun rememberTrashRequest(confirmed: (List<String>) -> Unit): (List<Photo>) -> Un
 
 @Composable
 fun ReviewScreen(
-    kind: Decision, photos: List<Photo>, deck: Deck, undoEnabled: Boolean,
+    kind: Decision, photos: List<Photo>, deck: Deck?, undoEnabled: Boolean, album: Album, filedCount: Int,
+    file: (List<Photo>, Folder, Boolean) -> Unit, undoFiling: () -> Unit,
     show: (Decision?) -> Unit, change: (Photo, Decision?) -> Unit, trash: (List<Photo>) -> Unit
 ) {
     val s = LocalStyle.current
@@ -64,7 +67,36 @@ fun ReviewScreen(
     var selected by rememberSaveable(kind) { mutableStateOf<String?>(null) }
     val preview = selected?.let { key -> photos.find { it.key == key } }
     var confirm by remember(photos) { mutableStateOf(false) }
-    val goBack = { if (preview == null) show(null) else selected = null }
+    var choosing by rememberSaveable(kind) { mutableStateOf(false) }
+    var picked by rememberSaveable(kind) { mutableStateOf(listOf<String>()) }
+    var filing by rememberSaveable(kind) { mutableStateOf(false) }
+    val batch = remember(photos, picked, preview) {
+        when {
+            preview != null -> listOf(preview)
+            picked.isEmpty() -> emptyList()
+            else -> {
+                val keys = picked.toSet()
+                photos.filter { it.key in keys }
+            }
+        }
+    }
+    fun resetSelection() {
+        choosing = false
+        picked = emptyList()
+        selected = null
+        filing = false
+    }
+    fun removeFromList(photo: Photo) {
+        resetSelection()
+        change(photo, null)
+        scope.launch {
+            snackbar.currentSnackbarData?.dismiss()
+            val result = snackbar.showSnackbar(if (removing) "已移出" else "已取消收藏",
+                if (undoEnabled) "撤回" else null, duration = SnackbarDuration.Short)
+            if (result == SnackbarResult.ActionPerformed) change(photo, kind)
+        }
+    }
+    val goBack = { if (choosing || preview != null) resetSelection() else show(null) }
     BackHandler { goBack() }
     Box(Modifier.fillMaxSize()) {
         Column {
@@ -76,10 +108,32 @@ fun ReviewScreen(
                         modifier = Modifier.weight(1f), selectedContentColor = s.ink, unselectedContentColor = s.muted) {
                         Column(Modifier.heightIn(min = 48.dp), verticalArrangement = Arrangement.Center,
                             horizontalAlignment = Alignment.CenterHorizontally) {
-                            QueueCount(tab, if (tab == Decision.REMOVE) deck.trash else deck.stars)
+                            QueueCount(tab, if (tab == Decision.REMOVE) deck?.trash ?: 0 else deck?.stars ?: 0)
                             Spacer(Modifier.height(5.dp))
                             Box(Modifier.width(28.dp).height(2.dp)
                                 .background(if (kind == tab) s.accent else s.paper))
+                        }
+                    }
+                }
+            }
+            if (!removing && preview == null) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = s.gap),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    if (choosing) {
+                        TextButton({ resetSelection() }) { Text("取消") }
+                        Text("已选 ${batch.size} 张", Modifier.weight(1f), style = s.type.bodyMedium)
+                        TextButton({
+                            picked = if (batch.size == minOf(BatchSize, photos.size)) emptyList()
+                                else photos.take(BatchSize).map { it.key }
+                        }) {
+                            Text(if (batch.size == minOf(BatchSize, photos.size)) "取消全选"
+                                else if (photos.size > BatchSize) "前 $BatchSize 张" else "全选")
+                        }
+                    } else {
+                        TextButton({ filing = true }) { Text("新建相册") }
+                        Spacer(Modifier.weight(1f))
+                        if (undoEnabled && filedCount > 0) {
+                            TextButton(undoFiling) { Text("撤回存入 $filedCount 张") }
                         }
                     }
                 }
@@ -100,28 +154,46 @@ fun ReviewScreen(
                             verticalArrangement = Arrangement.spacedBy(s.gap / 2)
                         ) {
                             itemsIndexed(photos, key = { _, photo -> photo.key }) { index, photo ->
-                                AsyncImage(
-                                    photo.uri, "预览第 ${index + 1} 张", contentScale = ContentScale.Crop,
-                                    modifier = Modifier.aspectRatio(1f).clip(s.corners).background(s.rule)
-                                        .clickable { selected = photo.key }
-                                )
+                                val checked = photo.key in picked
+                                val action = if (choosing) Modifier.toggleable(checked, role = Role.Checkbox,
+                                    enabled = checked || picked.size < BatchSize) {
+                                    picked = if (it) picked + photo.key else picked - photo.key
+                                } else Modifier.clickable { selected = photo.key }
+                                Box(Modifier.aspectRatio(1f).clip(s.corners).background(s.rule).then(action)) {
+                                    AsyncImage(photo.uri, "第 ${index + 1} 张", Modifier.fillMaxSize(),
+                                        contentScale = ContentScale.Crop)
+                                    if (choosing) {
+                                        Box(Modifier.align(Alignment.TopEnd).padding(6.dp)
+                                            .size(24.dp).background(if (checked) s.accent else s.paper,
+                                                androidx.compose.foundation.shape.CircleShape),
+                                            contentAlignment = Alignment.Center) {
+                                            if (checked) Icon(s.icons.keep, null, tint = s.paper)
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
                 }
             }
-            if (preview != null || (removing && photos.isNotEmpty())) {
+            if (!removing && photos.isNotEmpty()) {
+                Column(Modifier.padding(horizontal = s.margin, vertical = s.gap)) {
+                    val unsupported = batch.any { it.folder?.movable != true } ||
+                        batch.map { it.folder?.volume }.distinct().size > 1
+                    if (unsupported) Text("请选择同一存储中 Pictures 或 DCIM 目录下的照片。",
+                        style = s.type.bodySmall, color = s.muted)
+                    PrimaryAction(if (preview == null && !choosing) "选择照片存到相册" else "存到相册",
+                        enabled = !unsupported && (!choosing || batch.isNotEmpty())) {
+                        if (preview == null && !choosing) choosing = true else filing = true
+                    }
+                    if (preview != null) {
+                        TextButton({ removeFromList(preview) }, Modifier.align(Alignment.CenterHorizontally)) { Text("取消收藏") }
+                    }
+                }
+            } else if (removing && photos.isNotEmpty()) {
                 Box(Modifier.padding(horizontal = s.margin, vertical = s.gap)) {
                     if (preview != null) {
-                        PrimaryAction(if (removing) "移出列表" else "取消收藏") {
-                            selected = null
-                            change(preview, null)
-                            scope.launch {
-                                snackbar.currentSnackbarData?.dismiss()
-                                if (snackbar.showSnackbar("已移出", if (undoEnabled) "撤回" else null, duration = SnackbarDuration.Short)
-                                    == SnackbarResult.ActionPerformed) change(preview, kind)
-                            }
-                        }
+                        PrimaryAction("移出列表") { removeFromList(preview) }
                     } else {
                         val count = minOf(photos.size, BatchSize)
                         val batch = if (count < photos.size) "前 " else ""
@@ -132,17 +204,23 @@ fun ReviewScreen(
         }
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = 84.dp))
     }
+    if (filing && !removing) {
+        FileStarsDialog(album, batch, { filing = false }) { folder, create ->
+            resetSelection()
+            file(batch, folder, create)
+        }
+    }
     if (confirm) {
         val managed = LocalContext.current.managesMedia()
-        val batch = photos.take(BatchSize)
+        val reviewed = photos.take(BatchSize)
         AlertDialog(
             onDismissRequest = { confirm = false },
-            title = { Text("将 ${batch.size} 张照片移入系统回收站？") },
+            title = { Text("将 ${reviewed.size} 张照片移入系统回收站？") },
             text = { Text(if (managed) "确认后将直接移入系统回收站，系统可能不再提示。恢复期限由系统决定。"
                 else "照片将从图库移出。恢复期限由系统决定，取消后列表会保留这些照片。") },
             dismissButton = { TextButton(onClick = { confirm = false }) { Text("取消") } },
             confirmButton = {
-                TextButton(onClick = { confirm = false; trash(batch) }) { Text(if (managed) "确认移入回收站" else "继续确认") }
+                TextButton(onClick = { confirm = false; trash(reviewed) }) { Text(if (managed) "确认移入回收站" else "继续确认") }
             }
         )
     }

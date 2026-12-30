@@ -10,6 +10,25 @@ class FolderTest {
     private val other = Folder("phone", "DCIM/Work/")
     private val folders = (1..4).map { Folder("phone", "Pictures/Trip$it/") }
 
+    @Test fun newAlbumsAreSafeAndStayVisibleWhileEmpty() {
+        val target = newAlbumFolder("phone", "  周末  ")!!
+        assertEquals("Pictures/周末/", target.path)
+        for (invalid in listOf("", "..", "../escape", "A/B", "QQ", "BILIbilI", ".hidden", "bad:name"))
+            assertNull(newAlbumFolder("phone", invalid))
+        val library = Album(emptyList(), setOf(target))
+        assertTrue(target in library.destinations)
+        assertTrue(library.folders.getValue(target).isEmpty())
+    }
+
+    @Test fun batchMustBeOnSameVolumeAndExcludeCurrentFolder() {
+        val photos = listOf(Photo(1, "one", 202501, folder = source), Photo(2, "two", 202501, folder = other))
+        assertTrue(photos.canFileIn(folders[0]))
+        assertFalse(photos.canFileIn(source))
+        assertFalse(photos.canFileIn(folders[0].copy(volume = "sd")))
+        assertFalse(photos.canFileIn(folders[0].copy(path = "Pictures/QQ/")))
+        assertFalse(emptyList<Photo>().canFileIn(other))
+    }
+
     @Test fun appFoldersStayReadableButAreNotSuggested() {
         for (path in listOf("Pictures/QQ/", "Pictures/BiLiBiLi/", "DCIM/Screen_shots/",
             "Pictures/tencent/MobileQQ/photos/", "Pictures/Weixin/")) {

@@ -13,7 +13,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
-data class MoveRequest(val step: Step, val undo: Boolean)
+data class MoveRequest(val steps: List<Step>, val undo: Boolean, val review: Boolean = false) {
+    constructor(step: Step, undo: Boolean) : this(listOf(step), undo)
+}
 
 class PickyModel(app: Application) : AndroidViewModel(app) {
     private val media = MediaLibrary(app)
@@ -38,6 +40,8 @@ class PickyModel(app: Application) : AndroidViewModel(app) {
     private var session = Session()
     private var restored = false
     var moveRequest by mutableStateOf<MoveRequest?>(null)
+        private set
+    var filed by mutableStateOf<List<Step>>(emptyList())
         private set
     var revision by mutableIntStateOf(0)
         private set
@@ -138,7 +142,7 @@ class PickyModel(app: Application) : AndroidViewModel(app) {
         deck = if (total == 0 && trash + stars == 0) null else
             Deck(session.remaining.take(3), session.history.lastOrNull()?.let { it.photo to it.direction },
                 pos, total, trash, stars)
-        if (deck == null) navigate(false)
+        if (deck == null && tab == null) navigate(false)
         tab?.let { grid = session.queue(it).toList().asReversed() }
     }
 
@@ -178,6 +182,81 @@ class PickyModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    fun fileStars(photos: List<Photo>, target: Folder, create: Boolean) {
+        operation {
+            if (moveRequest != null || tab != Decision.FAVORITE) return@operation
+            val source = album ?: return@operation
+            if (create) {
+                if (source.folders.keys.any { it.id.equals(target.id, true) }) {
+                    feedback = "相册已存在"
+                    return@operation
+                }
+                media.createAlbum(target)
+                val pinned = options.pinned
+                if (pinned != null && options.visible(source).size < 4) configure(options.copy(pinned = pinned + target.id))
+                if (photos.isEmpty()) {
+                    feedback = "已新建 ${target.name}"
+                    refresh()
+                    return@operation
+                }
+            } else if (target !in source.destinations) {
+                feedback = "相册已变化，请重新选择"
+                return@operation
+            }
+            if (photos.size !in 1..200 || photos.distinctBy { it.key }.size != photos.size ||
+                !photos.canFileIn(target) || photos.any { session.previous(it) != Decision.FAVORITE }) {
+                feedback = "收藏或相册已变化，请重新选择"
+                refresh()
+                return@operation
+            }
+            moveRequest = MoveRequest(photos.map {
+                Step(it, Decision.FAVORITE, Decision.FAVORITE, Transfer(requireNotNull(it.folder).path, target.path))
+            }, undo = false, review = true)
+        }
+    }
+
+    fun undoFiling() {
+        if (options.undoEnabled && filed.isNotEmpty() && tab == Decision.FAVORITE && moveRequest == null) {
+            moveRequest = MoveRequest(filed, undo = true, review = true)
+        }
+    }
+
+    private suspend fun finishFiling(request: MoveRequest) {
+        val completed = withContext(Dispatchers.IO) {
+            // The review grid is newest-first. Restore the oldest selected entry first.
+            val steps = if (request.undo) request.steps.asReversed() else request.steps
+            steps.filter { step ->
+                ensureActive()
+                val path = requireNotNull(step.transfer)
+                try {
+                    db.prepare(step, request.undo, review = true)
+                    media.move(step.photo, if (request.undo) path.reverse() else path)
+                    db.finishReview(step.photo, request.undo)
+                    true
+                } catch (cancel: CancellationException) {
+                    throw cancel
+                } catch (_: Exception) {
+                    // The next read reconciles an interrupted row against its actual path.
+                    false
+                }
+            }
+        }
+        if (completed.isNotEmpty()) {
+            filed = when {
+                request.undo -> request.steps - completed.toSet()
+                !options.undoEnabled -> emptyList()
+                else -> completed.map { step ->
+                    val folder = requireNotNull(step.photo.folder).copy(path = requireNotNull(step.transfer).to)
+                    step.copy(photo = step.photo.copy(folder = folder))
+                }
+            }
+        }
+        val count = completed.size
+        val missed = request.steps.size - count
+        val action = if (request.undo) "已移回" else "已存入相册"
+        feedback = if (missed == 0) "$action $count 张" else "$action $count 张，$missed 张未确认，请核对图库"
+    }
+
     fun finishMove(granted: Boolean, failed: Boolean = false) {
         val request = moveRequest ?: return
         if (completingMove) return
@@ -189,7 +268,11 @@ class PickyModel(app: Application) : AndroidViewModel(app) {
                     feedback = if (failed) "无法申请系统授权，未移动照片" else "已取消移动"
                     return@operation
                 }
-                val step = request.step
+                if (request.review) {
+                    finishFiling(request)
+                    return@operation
+                }
+                val step = request.steps.single()
                 val expected = if (request.undo) session.history.lastOrNull()?.photo else session.remaining.firstOrNull()
                 check(expected?.key == step.photo.key)
                 val path = requireNotNull(step.transfer)
@@ -205,7 +288,8 @@ class PickyModel(app: Application) : AndroidViewModel(app) {
                 album = photos
                 publish()
                 rescan = getApplication<Application>().access() != access
-                feedback = if (request.undo) "已移回原相册" else "已移入 ${move.to.trimEnd('/').substringAfterLast('/')}"
+                // The updated shortcut count already confirms a successful swipe.
+                if (request.undo) feedback = "已移回原相册"
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -220,6 +304,7 @@ class PickyModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun show(kind: Decision?) {
+        if (kind != Decision.FAVORITE) filed = emptyList()
         tab = kind
         grid = if (kind == null) emptyList() else session.queue(kind).toList().asReversed()
     }

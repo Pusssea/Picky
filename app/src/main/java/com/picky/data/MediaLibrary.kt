@@ -11,6 +11,9 @@ import android.provider.MediaStore
 import android.provider.MediaStore.Images.Media
 import com.picky.domain.*
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.first
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import java.time.Instant
 import java.time.ZoneId
 import kotlin.coroutines.coroutineContext
@@ -33,6 +36,18 @@ fun Context.access(): Access {
 }
 
 class MediaLibrary(private val context: Context) {
+    private val albumIds = stringSetPreferencesKey("created_albums")
+
+    suspend fun createAlbum(folder: Folder) {
+        require(newAlbumFolder(folder.volume, folder.name) == folder)
+        context.preferences.edit { it[albumIds] = it[albumIds].orEmpty() + folder.id }
+    }
+
+    private suspend fun createdAlbums(): Set<Folder> =
+        context.preferences.data.first()[albumIds].orEmpty().mapTo(mutableSetOf()) {
+            Folder(it.substringBefore(':'), it.substringAfter(':'))
+        }
+
     // Recheck the URI generation and path after the system permission sheet closes.
     fun move(photo: Photo, transfer: Transfer) {
         val source = requireNotNull(photo.folder)
@@ -76,6 +91,6 @@ class MediaLibrary(private val context: Context) {
                 images.add(Photo(id, uri.toString(), local.year * 100 + local.monthValue, it.getLong(5), folder))
             }
         }
-        return Album(images)
+        return Album(images, createdAlbums())
     }
 }

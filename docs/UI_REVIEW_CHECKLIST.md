@@ -1,5 +1,19 @@
 # Picky UI 审查清单
 
+## 0.4.1 实测记录
+
+证据相对 delivery/v041。隔离只读启动 Picky AVD，Android 15 API 35，软件渲染，720×1520、280 dpi、字体 1.0，默认动画，横屏 1520×720。旧快照预装 0.1，先覆盖安装 0.4.0（8718368）并核对 baselineHash.txt 的 0C16DE41 前缀。最终安装 1bceeca，installed.txt 哈希与交付一致。仅使用模拟器测试图。
+
+|阶段与复现|实测结果和证据|
+|---|---|
+|0.4.0 → 阶段包|原有 16 张测试图，另在 Camera 放 9 月的 3 组副本和 12 月的长截图。oldReady、oldMonths、oldArena、oldSettings 对比 home、arena、settings。点首页 PK 即见首组，old.db 和 fresh.db 顺序、9 个标识和队列数一致。长图见 oldLong、long。|
+|阶段包，开关与方向|hiddenSettings、hidden 关闭按钮，short 短拖无提交，dragLeft 过线、reversed 返回，保持待删 4、收藏 2。left.db 的 38#88、37#84、36#82 全部待删，undo.db 恢复本组。开启按钮后快速连点两次仅处理一组，tapped → restored → restoredUndo 验证进程重启和整组撤回。right.db 的 37#84 保留，up.db 的 40#98 收藏。resume 还剩 1 组。before.txt 与 current.txt 一致。|
+|分批查找|再加 144 份火箭测试图。bulkHome 有 148 张候选。streamStart 首组可见且正在查找，随后取样 streamStart.db 已有 14 组。streamEnd.db 共 19 组，首组保持原 9 张，未匹配长图不入组。nineGone 待删 8 → 17，nineBack 回到 8。|
+|最终包，直达与手势|finalHome 恢复 19 组。ordinary → direct，未选月份点击 PK，finalPK 出现 1/19。finalLeft、finalReverse 过线回退，无提交。finalActions.mp4 约 1–3 秒左滑整组消散及撤回，约 4 秒点击垃圾桶再次整组消散，见 finalActions.jpg。afterFilm.db 两次撤回后 19 组均未决定，待删 8、收藏 3。wide、portrait 旋转仍为首组。bulk.txt 与 final.txt 完全相同。|
+|对比度|阶段包 dragLeft 红字 4.34，低于正文目标。将红色混入 15% 主题前景色，finalLeft 测得 5.31。finalPK 说明 5.11，垃圾桶纯色笔画和圆盘对比度 3.85，见 contrast.txt。|
+
+审查单 1–20 的改动按表实测。21–26 的方向、取消、重复输入、复核计数、撤回与进程恢复已测。未测真机触感、高刷帧时间、万张图库、极端字号、读屏、部分授权变动和深色模式。录屏仅核对状态顺序。未自动批准系统回收请求。
+
 ## 0.4.0 实测记录
 
 相对目录 delivery/v040。基线 0.3.1 哈希 57A5B070 开头，最终 8718368 哈希 0C16DE41 开头。Android 15 API 35 隔离 Picky AVD，软件渲染，720×1520、280 dpi、字体 1.0、系统默认动画，横屏 1520×720。使用 Pictures/PickyTest 下 16 张测试图，Camera 下增加 3 组各 3 张副本和一张长截图，后加 9 张 9 月火箭副本。没有用户照片。下表区分阶段包与最终包，截图名省略 .png。

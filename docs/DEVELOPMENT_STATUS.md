@@ -1,3 +1,9 @@
+# Picky V0.4.1 调试候选版
+
+源码 1bceeca，分批查找与整组决定 7d9ce8d。交付 delivery/v041/Picky-0.4.1-debug.apk，versionCode 6。SHA-256 95DEE2C6E3A8499526A68F51636BE615181FAD3452F1121FBD4C82B53479551C。APK v2 验签通过，模拟器安装哈希一致。离线 testDebugUnitTest、assembleDebug、lintDebug 成功，40 项单测通过，lint 无问题。见 build-final.log、signature.txt、installed.txt、tests.csv 和 UI_REVIEW_CHECKLIST.md。
+
+沿用 SQLite v6，PK 直接查找全部未整理照片，已入组照片不重新匹配。扫描与手势提交分离，每批只在写入期间占用提交锁。已公布的组保持固定，因此分批边界可能把相似图片分为不同组。换回逐张整理开启新一轮会替换 PK 排列，已处理的结果继续保留。左滑整组待删、右滑保留单张、上滑收藏。设置仅控制红色垃圾桶按钮。没有调用系统回收操作。真机和大图库表现待验。
+
 # Picky V0.4.0 调试候选版
 
 应用源码 8718368，前序 99458e9、13238bb。交付 delivery/v040/Picky-0.4.0-debug.apk，versionName 0.4.0，versionCode 5。SHA-256 0C16DE41B452628F37A9F2FDEE0370C28DDFE21E0DB64985D86A81F2FD7D19CD。v2 验签成功，模拟器安装包哈希一致。离线 testDebugUnitTest、assembleDebug、lintDebug 成功，35 项测试通过，lint 无问题。见 build-final.log、tests.csv、signature.txt、installed.txt、UI_REVIEW_CHECKLIST.md。

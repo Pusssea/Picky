@@ -28,9 +28,9 @@ object MotionSpec {
 }
 
 /** One instance per pointer sequence. Axis hysteresis survives a brief diagonal wobble. */
-class SwipeRules(width: Float, height: Float, private val density: Float) {
-    private val horizontal = width * MotionSpec.horizontal
-    internal val verticalThreshold = height * MotionSpec.vertical
+class SwipeRules(width: Float, height: Float, private val density: Float, private val strength: Float = 1f) {
+    private val horizontal = width * MotionSpec.horizontal * strength
+    internal val verticalThreshold = height * MotionSpec.vertical * strength
     private var alongX: Boolean? = null
     private var vibrated = false
     var direction: Decision? = null
@@ -69,8 +69,8 @@ class SwipeRules(width: Float, height: Float, private val density: Float) {
             null -> return null
         }
         val cross = if (alongX == true) abs(vy) else abs(vx)
-        val fling = speed > MotionSpec.flingDp * density && speed > cross &&
-            distance >= MotionSpec.minFlingDp * density && progress >= MotionSpec.minFlingFraction
+        val fling = speed > MotionSpec.flingDp * density * strength && speed > cross &&
+            distance >= MotionSpec.minFlingDp * density * strength && progress >= MotionSpec.minFlingFraction
         return direction.takeIf { progress >= 1f || fling }
     }
 }

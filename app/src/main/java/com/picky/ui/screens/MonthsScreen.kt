@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -34,7 +36,7 @@ private fun monthText(key: Int) = "${key / 100} 年 ${key % 100} 月"
 @Composable
 fun MonthsScreen(
     album: Album, partial: Boolean, request: () -> Unit,
-    resume: Deck?, continueSort: () -> Unit, start: (Set<Int>) -> Unit
+    settings: () -> Unit, resume: Deck?, continueSort: () -> Unit, start: (Set<Int>) -> Unit
 ) {
     val s = LocalStyle.current
     var selected by rememberSaveable { mutableStateOf<Int?>(null) }
@@ -52,6 +54,7 @@ fun MonthsScreen(
                     Wordmark()
                     Spacer(Modifier.weight(1f))
                     if (partial) TextButton(onClick = request) { Text("管理授权") }
+                    Tool(Icons.Outlined.Settings, "设置", onClick = settings)
                 }
                 HorizontalDivider(color = s.ink)
                 FlowRow(Modifier.fillMaxWidth().heightIn(min = 68.dp),

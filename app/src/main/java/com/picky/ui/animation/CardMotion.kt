@@ -22,7 +22,7 @@ import kotlin.math.abs
 import kotlin.math.max
 
 @Stable
-class CardMotion(private val scope: CoroutineScope, private val haptic: () -> Unit) {
+class CardMotion(private val scope: CoroutineScope, private val strength: Float, private val haptic: () -> Unit) {
     var bounds = IntSize.Zero
     private var rawOffset = Offset.Zero
     var visualOffset by mutableStateOf(Offset.Zero)
@@ -54,7 +54,7 @@ class CardMotion(private val scope: CoroutineScope, private val haptic: () -> Un
         busy = true
         rawOffset = Offset.Zero
         goldAccent = false
-        drag = SwipeRules(bounds.width.toFloat(), bounds.height.toFloat(), density)
+        drag = SwipeRules(bounds.width.toFloat(), bounds.height.toFloat(), density, strength)
         velocity.resetTracking()
     }
 

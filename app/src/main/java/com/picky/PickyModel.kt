@@ -17,6 +17,20 @@ class PickyModel(app: Application) : AndroidViewModel(app) {
     private val media = MediaLibrary(app)
     private val db = Records(app)
     private val prefs = app.preferences
+    var options by mutableStateOf(Options())
+        private set
+
+    init {
+        viewModelScope.launch {
+            options = prefs.data.first().options()
+        }
+    }
+
+    fun configure(value: Options) {
+        options = value
+        viewModelScope.launch { prefs.edit { it.save(value) } }
+    }
+
     private val writes = Mutex()
     private var scan: Job? = null
     private var session = Session()

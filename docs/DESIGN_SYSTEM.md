@@ -4,6 +4,10 @@
 
 月份独立多选，每格留 2dp 间隙，选中底色 selection，勾选用 accent，取消红色区间起点和跨月连带。多选摘要按月份个数与实际张数显示。
 
+## 0.3 设置
+
+外观可跟随系统，或固定浅色、深色。深色底 #111213，标题 #F5F3EE，次级 #BCBAB7，强调 #FF9586，选区 #603832。操作盘可逐个隐藏，全部隐藏时照片占用释放的空间。底部队列、手势与系统回收确认始终可用。
+
 ## 0.2 历史基线
 
 适用 0.2 候选版 92c624b。下文路径相对 app/src/main/java/com/picky/。动效见 [MOTION_GUIDELINES](MOTION_GUIDELINES.md)，截图索引见 [UI_REVIEW_CHECKLIST](UI_REVIEW_CHECKLIST.md)。参数是当前实现，验收另记。

@@ -5,6 +5,9 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Settings
+import com.picky.data.Options
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,7 +43,7 @@ private enum class Load { READY, FAILED }
 @Composable
 fun SortScreen(
     deck: Deck, back: () -> Unit, queue: (Decision) -> Unit,
-    choose: (Decision) -> Unit, undo: () -> Unit
+    options: Options, settings: () -> Unit, choose: (Decision) -> Unit, undo: () -> Unit
 ) {
     val s = LocalStyle.current
     val top = deck.upcoming.firstOrNull()
@@ -49,8 +52,8 @@ fun SortScreen(
     val view = LocalView.current
     val reducedMotion = rememberReducedMotion()
     val scope = key(top?.key, next?.key, last?.first?.key) { rememberCoroutineScope() }
-    val motion = remember(scope) {
-        CardMotion(scope) { view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK) }
+    val motion = remember(scope, options.strength) {
+        CardMotion(scope, options.strength / 100f) { view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK) }
     }
     val states = remember { mutableStateMapOf<String, Load>() }
     val ready = top != null && states[top.key] != null && (next == null || states[next.key] != null)
@@ -66,6 +69,7 @@ fun SortScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Tool(s.icons.back, "返回", onClick = back)
+                Tool(Icons.Outlined.Settings, "设置", !motion.busy, onClick = settings)
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text("${deck.done}   /   ${deck.total}", style = s.type.titleMedium)
                     Spacer(Modifier.height(5.dp))
@@ -74,6 +78,7 @@ fun SortScreen(
                             .background(s.accent))
                     }
                 }
+                Spacer(Modifier.width(s.touchMin))
                 Tool(s.icons.undo, "撤销", last != null && !motion.busy &&
                     states[last.first.key] != null) {
                     last?.let { motion.undo(it.second, undo) }
@@ -128,24 +133,24 @@ fun SortScreen(
                 // The measured photo viewport excludes the entire toolbar and action row.
                 EdgeDust(motion, reducedMotion, Modifier.matchParentSize().zIndex(3f))
             }
-            if (top != null) {
+            if (top != null && options.buttons.isNotEmpty()) {
                 Row(
                     Modifier.fillMaxWidth().padding(vertical = actionPadding),
                     horizontalArrangement = Arrangement.SpaceEvenly,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     val enabled = active && states[top.key] == Load.READY
-                    ActionDisk(s.icons.trash, "加入待删除", s.remove, s.removeIcon, enabled, disk) {
+                    if (Decision.REMOVE in options.buttons) ActionDisk(s.icons.trash, "加入待删除", s.remove, s.removeIcon, enabled, disk) {
                         motion.choose(Decision.REMOVE, action)
                     }
-                    ActionDisk(s.icons.favorite, "临时收藏", s.star, s.starIcon, enabled, minOf(disk, s.secondarySize), true) {
+                    if (Decision.FAVORITE in options.buttons) ActionDisk(s.icons.favorite, "临时收藏", s.star, s.starIcon, enabled, minOf(disk, s.secondarySize), true) {
                         motion.choose(Decision.FAVORITE, action)
                     }
-                    ActionDisk(s.icons.keep, "保留", s.save, s.saveIcon, enabled, disk) {
+                    if (Decision.KEEP in options.buttons) ActionDisk(s.icons.keep, "保留", s.save, s.saveIcon, enabled, disk) {
                         motion.choose(Decision.KEEP, action)
                     }
                 }
-            } else Spacer(Modifier.height(disk + actionPadding * 2))
+            } else if (options.buttons.isNotEmpty()) Spacer(Modifier.height(disk + actionPadding * 2))
             HorizontalDivider(Modifier.padding(horizontal = s.margin))
             Row(Modifier.fillMaxWidth().heightIn(min = if (compact) s.touchMin else s.secondarySize), verticalAlignment = Alignment.CenterVertically) {
                 val colors = ButtonDefaults.textButtonColors(contentColor = s.ink)

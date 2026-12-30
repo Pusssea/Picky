@@ -14,6 +14,9 @@ import androidx.activity.compose.*
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -30,13 +33,23 @@ import kotlinx.coroutines.*
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val bars = SystemBarStyle.light(0, 0)
-        enableEdgeToEdge(bars, bars)
+        enableEdgeToEdge()
         setContent {
-            PickyTheme {
+            val model: PickyModel = viewModel()
+            val dark = when (model.options.appearance) {
+                Appearance.SYSTEM -> isSystemInDarkTheme()
+                Appearance.LIGHT -> false
+                Appearance.DARK -> true
+            }
+            DisposableEffect(dark) {
+                val bars = if (dark) SystemBarStyle.dark(0) else SystemBarStyle.light(0, 0)
+                enableEdgeToEdge(bars, bars)
+                onDispose { }
+            }
+            PickyTheme(dark) {
                 Surface(Modifier.fillMaxSize()) {
                     Box(Modifier.safeDrawingPadding(), contentAlignment = Alignment.Center) {
-                        PickyApp()
+                        PickyApp(model)
                     }
                 }
             }
@@ -45,7 +58,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun PickyApp(model: PickyModel = viewModel()) {
+private fun PickyApp(model: PickyModel) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val grant = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
@@ -87,12 +100,17 @@ private fun PickyApp(model: PickyModel = viewModel()) {
             confirmButton = { TextButton({ replacement = null; model.start(range) }) { Text("开始整理") } }
         )
     }
-    BackHandler(model.sorting) { back() }
+    var settings by rememberSaveable { mutableStateOf(false) }
+    val holder = rememberSaveableStateHolder()
+    val openSettings = { settings = true }
+    BackHandler(model.sorting && !settings) { back() }
     when {
+        settings -> SettingsScreen(model.options, model::configure, album?.photos?.firstOrNull()) { settings = false }
         model.access == Access.NONE -> Column(
             Modifier.padding(LocalStyle.current.margin), horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Wordmark()
+            TextButton(openSettings) { Text("设置") }
             Spacer(Modifier.height(LocalStyle.current.margin))
             Text("选择允许整理的照片，所有操作都在本机完成。")
             Spacer(Modifier.height(LocalStyle.current.margin))
@@ -109,11 +127,13 @@ private fun PickyApp(model: PickyModel = viewModel()) {
             if (model.access == Access.PARTIAL) request else model::refresh)
         tab != null && deck != null -> ReviewScreen(tab, model.grid, deck,
             model::show, model::changeMark, trash)
-        model.sorting && deck != null -> SortScreen(deck, back, model::show,
+        model.sorting && deck != null -> SortScreen(deck, back, model::show, model.options, openSettings,
             { model.decide(deck.upcoming.firstOrNull(), it) }, { model.undo(deck.previous?.first) })
-        else -> MonthsScreen(album, model.access == Access.PARTIAL, request, deck,
-            { model.navigate(true) }) {
-            if (deck != null && deck.total > 0) replacement = it else model.start(it)
+        else -> holder.SaveableStateProvider("months") {
+            MonthsScreen(album, model.access == Access.PARTIAL, request, openSettings, deck,
+                { model.navigate(true) }) {
+                if (deck != null && deck.total > 0) replacement = it else model.start(it)
+            }
         }
     }
 }

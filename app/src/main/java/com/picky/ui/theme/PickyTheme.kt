@@ -70,13 +70,20 @@ class PickyIcons(
 val LocalStyle = staticCompositionLocalOf { Editorial() }
 
 @Composable
-fun PickyTheme(style: Editorial = remember { Editorial() }, content: @Composable () -> Unit) {
+fun PickyTheme(dark: Boolean, content: @Composable () -> Unit) {
+    val style = remember(dark) {
+        if (!dark) Editorial() else Editorial(
+            paper = Color(0xFF111213), ink = Color(0xFFF5F3EE), muted = Color(0xFFBCBAB7),
+            rule = Color(0xFF363738), selection = Color(0xFF603832), accent = Color(0xFFFF9586),
+            removeIcon = Color(0xFFFF847E), starIcon = Color(0xFFFFCC63), saveIcon = Color(0xFF65D59B)
+        )
+    }
     CompositionLocalProvider(LocalStyle provides style) {
         with(style) {
             MaterialTheme(
-                colorScheme = lightColorScheme(
+                colorScheme = (if (dark) darkColorScheme() else lightColorScheme()).copy(
                     background = paper, surface = paper, onSurface = ink, onBackground = ink,
-                    primary = accent, onPrimary = Color.White, outlineVariant = rule,
+                    primary = accent, onPrimary = if (dark) paper else Color.White, outlineVariant = rule,
                     onSurfaceVariant = muted, surfaceContainerHigh = paper
                 ),
                 typography = type,

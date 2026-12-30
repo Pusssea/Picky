@@ -6,6 +6,19 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class SwipeTest {
+    @Test fun strengthChangesBothAxesAndFling() {
+        val light = SwipeRules(1000f, 1500f, 2f, .6f)
+        val firm = SwipeRules(1000f, 1500f, 2f, 1.5f)
+        light.move(200f, 0f)
+        firm.move(200f, 0f)
+        assertEquals(KEEP, light.release(0f, 0f))
+        assertNull(firm.release(2400f, 0f))
+        light.move(0f, -300f)
+        firm.move(0f, -300f)
+        assertEquals(FAVORITE, light.release(0f, 0f))
+        assertNull(firm.release(0f, 0f))
+    }
+
     private val swipe = SwipeRules(1000f, 1500f, 2f)
 
     @Test fun thresholdAndHapticsAreIndependentOfCommit() {

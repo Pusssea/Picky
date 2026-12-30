@@ -99,6 +99,10 @@ fun SortScreen(
                 } else Tool(Icons.Outlined.Settings, "设置", !motion.busy, onClick = settings)
             }
 
+            if (top?.folder?.readOnlyShare == true) {
+                Text("只读共享照片 · 移动或删除请到手机自带图库",
+                    Modifier.align(Alignment.CenterHorizontally), style = s.type.bodySmall, color = s.muted)
+            }
             Box(Modifier.weight(1f).fillMaxWidth().clip(androidx.compose.ui.graphics.RectangleShape)
                 .onSizeChanged { motion.bounds = it }.swipe(motion, ready && states[top.key] == Load.READY) { action(it) }) {
                 if (top == null) Notice("已整理 ${deck.done} 张", "返回月份", back)

@@ -311,7 +311,7 @@ class PickyModel(app: Application) : AndroidViewModel(app) {
                 val pinned = options.pinned
                 if (pinned != null && options.visible(source).size < 4) configure(options.copy(pinned = pinned + target.id))
                 if (photos.isEmpty()) {
-                    feedback = "已新建 ${target.name}"
+                    feedback = "已添加 ${target.name}，存入首张后创建目录"
                     refresh()
                     return@operation
                 }
@@ -369,7 +369,7 @@ class PickyModel(app: Application) : AndroidViewModel(app) {
         }
         val count = completed.size
         val missed = request.steps.size - count
-        val action = if (request.undo) "已移回" else "已存入系统相册"
+        val action = if (request.undo) "Android 已移回" else "Android 相册已收纳"
         feedback = if (missed == 0) "$action $count 张" else "$action $count 张，$missed 张未确认，请核对图库"
     }
 
@@ -407,7 +407,7 @@ class PickyModel(app: Application) : AndroidViewModel(app) {
                 publish()
                 rescan = getApplication<Application>().access() != access
                 // The updated shortcut count already confirms a successful swipe.
-                if (request.undo) feedback = "已移回原相册"
+                if (request.undo) feedback = "已移回 Android 原相册"
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -437,10 +437,42 @@ class PickyModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    suspend fun inspectRecords(): List<MediaEntry> = withContext(Dispatchers.IO) {
+        media.inspect(db.markedKeys(), batch = false).sortedByDescending { it.trashed }
+    }
+
+    suspend fun canTrash(photos: List<Photo>): Boolean = writes.withLock {
+        if (tab != Decision.REMOVE || photos.size !in 1..200 ||
+            photos.any { session.previous(it) != Decision.REMOVE }) return@withLock false
+        val keys = photos.mapTo(hashSetOf()) { it.key }
+        if (keys.size != photos.size) return@withLock false
+        val current = withContext(Dispatchers.IO) { media.inspect(keys, batch = true).associateBy { it.key } }
+        tab == Decision.REMOVE && photos.all { it.canRequestTrash(current[it.key]) }
+    }
+
+    var checkingTrash by mutableStateOf(false)
+        private set
+
     fun trashed(keys: List<String>) {
+        checkingTrash = true
         operation {
-            withContext(Dispatchers.IO) { db.confirmed(keys) }
-            refresh()
+            try {
+                val count = withContext(Dispatchers.IO) {
+                    val entries = media.inspect(keys.toSet(), batch = true)
+                    val verified = confirmedInTrash(keys, entries)
+                    db.confirmed(verified)
+                    verified.size
+                }
+                feedback = if (count == keys.size) "Android 回收站已确认 $count 张"
+                    else "已核实 $count 张，另有 ${keys.size - count} 张未核实，已保留记录"
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                feedback = "无法核实 Android 回收站，已保留待删记录"
+            } finally {
+                checkingTrash = false
+                refresh()
+            }
         }
     }
 

@@ -24,17 +24,23 @@ import com.picky.ui.theme.LocalStyle
 import kotlin.math.*
 
 @Composable
-fun SettingsScreen(options: Options, change: (Options) -> Unit, album: Album?, back: () -> Unit) {
+fun SettingsScreen(options: Options, change: (Options) -> Unit, album: Album?,
+                   inspect: suspend () -> List<MediaEntry>, back: () -> Unit) {
     val s = LocalStyle.current
     val sample = album?.photos?.firstOrNull()
     var calibrate by rememberSaveable { mutableStateOf(false) }
-    val close = { if (calibrate) calibrate = false else back() }
+    var inspecting by rememberSaveable { mutableStateOf(false) }
+    val close = { if (inspecting) inspecting = false else if (calibrate) calibrate = false else back() }
     BackHandler { close() }
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.padding(horizontal = s.gap).heightIn(min = 60.dp),
             verticalAlignment = Alignment.CenterVertically) {
             Tool(s.icons.back, "返回", onClick = close)
-            Text(if (calibrate) "无感调节" else "设置", style = s.type.titleLarge)
+            Text(if (inspecting) "核对图库" else if (calibrate) "无感调节" else "设置", style = s.type.titleLarge)
+        }
+        if (inspecting) {
+            MediaRecords(album, inspect)
+            return@Column
         }
         if (calibrate && sample != null) {
             Calibration(sample, options.strength) {
@@ -143,6 +149,15 @@ fun SettingsScreen(options: Options, change: (Options) -> Unit, album: Album?, b
                 }
             }
             HorizontalDivider()
+            if (album != null) {
+                Text("图库联动", style = s.type.titleMedium)
+                Text(if (album.folders.keys.any { it.readOnlyShare })
+                    "检测到只读共享目录 Pictures/oh_pictures。请在手机自带图库中移动或删除这些原图。"
+                    else "Picky 核对 Android 媒体库。通过兼容应用运行时，手机自带图库可能不会同步。",
+                    color = s.muted, style = s.type.bodyMedium)
+                OutlinedButton({ inspecting = true }, shape = s.corners) { Text("核对图库") }
+                HorizontalDivider()
+            }
             if (album != null) AlbumPreferences(album, options, change)
             HorizontalDivider()
             MediaAccessSettings()

@@ -36,24 +36,45 @@ private const val BatchSize = 200
 
 /** Keep the result listener mounted during permission changes and process recreation. */
 @Composable
-fun rememberTrashRequest(confirmed: (List<String>) -> Unit): (List<Photo>) -> Unit {
+fun rememberTrashRequest(
+    check: suspend (List<Photo>) -> Boolean, confirmed: (List<String>) -> Unit
+): (List<Photo>) -> Unit {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    var checking by remember { mutableStateOf(false) }
     var pending by rememberSaveable { mutableStateOf<List<String>>(emptyList()) }
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) {
-        if (it.resultCode == Activity.RESULT_OK && pending.isNotEmpty()) confirmed(pending)
-        pending = emptyList()
+    fun warn() {
+        android.widget.Toast.makeText(context, "无法核实照片或打开回收站，请重新复核。待删记录已保留。",
+            android.widget.Toast.LENGTH_LONG).show()
     }
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) {
+        val keys = pending
+        pending = emptyList()
+        if (it.resultCode == Activity.RESULT_OK && keys.isNotEmpty()) confirmed(keys)
+    }
+    if (checking) androidx.compose.ui.window.Dialog(onDismissRequest = {}) { CircularProgressIndicator() }
     return { photos ->
-        if (pending.isEmpty() && photos.isNotEmpty()) {
-            try {
-                val intent = MediaStore.createTrashRequest(context.contentResolver,
-                    photos.map { Uri.parse(it.uri) }, true)
-                pending = ArrayList(photos.map { it.key })
-                launcher.launch(IntentSenderRequest.Builder(intent.intentSender).build())
-            } catch (_: Exception) {
-                pending = emptyList()
-                android.widget.Toast.makeText(context, "无法打开系统回收站，照片仍在列表中",
-                    android.widget.Toast.LENGTH_LONG).show()
+        if (!checking && pending.isEmpty() && photos.isNotEmpty()) {
+            checking = true
+            scope.launch {
+                try {
+                    if (!check(photos) || !lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) {
+                        warn()
+                        return@launch
+                    }
+                    val intent = MediaStore.createTrashRequest(context.contentResolver,
+                        photos.map { Uri.parse(it.uri) }, true)
+                    pending = ArrayList(photos.map { it.key })
+                    launcher.launch(IntentSenderRequest.Builder(intent.intentSender).build())
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    pending = emptyList()
+                    warn()
+                } finally {
+                    checking = false
+                }
             }
         }
     }
@@ -72,6 +93,11 @@ fun ReviewScreen(
     val undoEnabled = options.undoEnabled
     var selected by rememberSaveable(kind) { mutableStateOf<String?>(null) }
     val preview = selected?.let { key -> photos.find { it.key == key } }
+    val eligible = remember(photos, removing) {
+        if (removing) photos.filter { it.folder?.readOnlyShare == false } else emptyList()
+    }
+    val reviewed = remember(eligible) { eligible.take(BatchSize) }
+    val excluded = photos.size - eligible.size
     var confirm by remember(photos) { mutableStateOf(false) }
     var choosing by rememberSaveable(kind) { mutableStateOf(false) }
     var picked by rememberSaveable(kind) { mutableStateOf(listOf<String>()) }
@@ -172,6 +198,12 @@ fun ReviewScreen(
                                     .previewPhoto(photo.uri, thumbnail = true).then(action)) {
                                     AsyncImage(photo.uri, "第 ${index + 1} 张", Modifier.fillMaxSize(),
                                         contentScale = ContentScale.Crop)
+                                    if (photo.folder?.readOnlyShare == true || (removing && photo.folder == null)) {
+                                        Text(if (photo.folder == null) "目录未知" else "只读",
+                                            Modifier.align(Alignment.BottomStart).padding(6.dp)
+                                                .background(s.paper, s.corners).padding(horizontal = 8.dp, vertical = 4.dp),
+                                            style = s.type.labelMedium, color = s.ink)
+                                    }
                                     if (choosing) {
                                         Box(Modifier.align(Alignment.TopEnd).padding(6.dp)
                                             .size(24.dp).background(if (checked) s.accent else s.paper,
@@ -190,9 +222,11 @@ fun ReviewScreen(
                 Column(Modifier.padding(horizontal = s.margin, vertical = s.gap)) {
                     val unsupported = batch.any { it.folder?.movable != true } ||
                         batch.map { it.folder?.volume }.distinct().size > 1
-                    if (unsupported) Text("请选择同一存储中 Pictures 或 DCIM 目录下的照片。",
+                    if (batch.any { it.folder?.readOnlyShare == true })
+                        Text("包含只读共享照片，请在手机自带图库中移动原图。", style = s.type.bodySmall, color = s.muted)
+                    else if (unsupported) Text("请选择同一存储中 Pictures 或 DCIM 目录下的照片。",
                         style = s.type.bodySmall, color = s.muted)
-                    PrimaryAction(if (preview == null && !choosing) "选择照片存到系统相册" else "存到系统相册",
+                    PrimaryAction(if (preview == null && !choosing) "选择照片存到 Android 相册" else "存到 Android 相册",
                         enabled = !unsupported && (!choosing || batch.isNotEmpty())) {
                         if (preview == null && !choosing) choosing = true else filing = true
                     }
@@ -201,13 +235,15 @@ fun ReviewScreen(
                     }
                 }
             } else if (removing && photos.isNotEmpty()) {
-                Box(Modifier.padding(horizontal = s.margin, vertical = s.gap)) {
+                Column(Modifier.padding(horizontal = s.margin, vertical = s.gap)) {
                     if (preview != null) {
                         PrimaryAction("改为保留") { removeFromList(preview) }
                     } else {
-                        val count = minOf(photos.size, BatchSize)
-                        val batch = if (count < photos.size) "前 " else ""
-                        PrimaryAction("将 $batch$count 张移入系统回收站", color = s.accent) { confirm = true }
+                        if (excluded > 0) Text("$excluded 张来自只读或未知目录，将保留在列表中。请在手机自带图库中处理。",
+                            Modifier.padding(bottom = s.gap), style = s.type.bodySmall, color = s.muted)
+                        val batch = if (eligible.size > BatchSize) "前 " else ""
+                        PrimaryAction(if (reviewed.isEmpty()) "没有可回收的照片" else "将 $batch${reviewed.size} 张移入 Android 回收站",
+                            enabled = reviewed.isNotEmpty(), color = s.accent) { confirm = true }
                     }
                 }
             }
@@ -222,12 +258,14 @@ fun ReviewScreen(
     }
     if (confirm) {
         val managed = LocalContext.current.managesMedia()
-        val reviewed = photos.take(BatchSize)
         AlertDialog(
             onDismissRequest = { confirm = false },
-            title = { Text("将 ${reviewed.size} 张照片移入系统回收站？") },
-            text = { Text(if (managed) "确认后将直接移入系统回收站，系统可能不再提示。恢复期限由系统决定。"
-                else "照片将从图库移出。恢复期限由系统决定，取消后列表会保留这些照片。") },
+            title = { Text("移入 Android 回收站？") },
+            text = {
+                val note = if (managed) "系统可能不再提示。" else "取消后保留待删记录。"
+                val scope = if (excluded == 0) "本次处理" else "跳过只读和未知目录，处理"
+                Text("$scope ${reviewed.size} 张，恢复期限由系统决定。$note\n\n通过兼容应用运行时，手机自带图库可能不会同步。")
+            },
             dismissButton = { TextButton(onClick = { confirm = false }) { Text("取消") } },
             confirmButton = {
                 TextButton(onClick = { confirm = false; trash(reviewed) }) { Text(if (managed) "确认移入回收站" else "继续确认") }

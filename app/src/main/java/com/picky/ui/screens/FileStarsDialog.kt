@@ -29,10 +29,10 @@ internal fun FileStarsDialog(
     val back = { if (creating && photos.isNotEmpty()) creating = false else close() }
     AlertDialog(
         onDismissRequest = back,
-        title = { Text(if (creating) "新建相册" else "存到系统相册") },
+        title = { Text(if (creating) "新建相册" else "存到 Android 相册") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(s.gap)) {
-                if (photos.isNotEmpty()) Text("将 ${photos.size} 张原图移到系统相册，成功后移出临时收藏。",
+                if (photos.isNotEmpty()) Text("将 ${photos.size} 张原图移到 Android 目录。兼容应用可能无法同步到手机自带图库。",
                     style = s.type.bodyMedium, color = s.muted)
                 if (creating) {
                     OutlinedTextField(input, { input = it }, singleLine = true,
@@ -42,7 +42,7 @@ internal fun FileStarsDialog(
                             Text(when {
                                 duplicate -> "相册已存在，请换个名称"
                                 input.isNotEmpty() && !valid -> "请换个名称，避开特殊字符和应用目录名"
-                                else -> "存入首张照片后，系统图库会显示此相册。"
+                                else -> "存入首张照片时创建 Android 目录。"
                             })
                         })
                 } else {

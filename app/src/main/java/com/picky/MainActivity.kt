@@ -126,7 +126,7 @@ private fun PickyApp(model: PickyModel) {
     val back = { model.navigate(false) }
     val progress = model.scanProgress
     val tab = model.tab
-    val trash = rememberTrashRequest(model::trashed)
+    val trash = rememberTrashRequest(model::canTrash, model::trashed)
     var replacement by remember { mutableStateOf<Pair<Set<Int>, Boolean>?>(null) }
     replacement?.let { (range, pk) ->
         AlertDialog(
@@ -146,8 +146,8 @@ private fun PickyApp(model: PickyModel) {
     }
     BackHandler(model.sorting && !settings) { if (move == null) back() }
     when {
-        move != null -> CircularProgressIndicator()
-        settings -> SettingsScreen(model.options, model::configure, album) { settings = false }
+        move != null || model.checkingTrash -> CircularProgressIndicator()
+        settings -> SettingsScreen(model.options, model::configure, album, model::inspectRecords) { settings = false }
         model.access == Access.NONE -> Column(
             Modifier.padding(LocalStyle.current.margin), horizontalAlignment = Alignment.CenterHorizontally
         ) {
@@ -177,9 +177,11 @@ private fun PickyApp(model: PickyModel) {
             }
         }
         album == null || model.starting -> CircularProgressIndicator()
-        album.photos.isEmpty() -> Notice("没有可访问的照片",
-            if (model.access == Access.PARTIAL) "重新选择" else "刷新",
-            if (model.access == Access.PARTIAL) request else model::refresh)
+        album.photos.isEmpty() -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            TextButton(openSettings) { Text("设置") }
+            Notice("没有可访问的照片", if (model.access == Access.PARTIAL) "重新选择" else "刷新",
+                if (model.access == Access.PARTIAL) request else model::refresh)
+        }
         tab != null -> holder.SaveableStateProvider("review") {
             ReviewScreen(tab, model.grid, deck, model.options, album, model.filed.size,
                 model::fileStars, model::undoFiling, model::show, model::changeMark, trash)

@@ -57,6 +57,10 @@ fun MonthsScreen(
                     Tool(Icons.Outlined.Settings, "设置", onClick = settings)
                 }
                 HorizontalDivider(color = s.ink)
+                if (album.folders.keys.any { it.readOnlyShare }) {
+                    Text("共享目录中的原图只读。移动或删除请到手机自带图库操作。",
+                        Modifier.padding(top = s.gap), style = s.type.bodySmall, color = s.muted)
+                }
                 if (year != 0) {
                     OutlinedButton(onClick = { start(emptySet(), true) },
                         modifier = Modifier.fillMaxWidth().padding(top = s.gap).heightIn(min = s.touchMin),

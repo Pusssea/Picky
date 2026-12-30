@@ -151,7 +151,9 @@ private fun WinnerSheet(photo: Photo, album: Album, dismiss: () -> Unit, commit:
                         Text("临时收藏", color = s.ink)
                     }
                 }
-                if (folders.isNotEmpty()) Text("移动原图到系统相册", Modifier.fillMaxWidth(), color = s.muted, style = s.type.bodySmall)
+                if (photo.folder?.readOnlyShare == true) Text("只读共享照片，请在手机自带图库中移动原图。",
+                    Modifier.fillMaxWidth(), color = s.muted, style = s.type.bodySmall)
+                if (folders.isNotEmpty()) Text("移动原图到 Android 相册", Modifier.fillMaxWidth(), color = s.muted, style = s.type.bodySmall)
             }
             items(folders, key = { it.id }) { folder ->
                 Column(Modifier.fillMaxWidth().clickable { commit(Decision.FAVORITE, folder) }

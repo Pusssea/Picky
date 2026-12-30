@@ -1,6 +1,6 @@
 # Picky · 挑挑
 
-Android 11+ 离线照片整理原型。选月份，完整看图，左右滑动分拣，上滑临时收藏。应用不申请网络权限，不接入账户或统计服务。
+Android 11+ 离线照片整理原型。选月份，完整看图，左右滑动分拣，上滑临时收藏或移入相册。应用不申请网络权限，不接入账户或统计服务。
 
 ## 打开与构建
 
@@ -37,8 +37,16 @@ Debug APK 在 `app/build/outputs/apk/debug/app-debug.apk`。本地交付目录 `
 
 详见 [设计约定](docs/DESIGN_SYSTEM.md)、[路线图](docs/ROADMAP.md) 和 [验收记录](docs/VERIFICATION.md)。
 
-## V0.2 验收入口
+## V0.3 设置和相册
 
-当前为 0.2 调试候选版（versionCode 2）。本地交付包 delivery/v02-b10/Picky-0.2-debug.apk 需使用相同签名才能覆盖原安装。以 app/build.gradle.kts 的 versionName 为准。恢复开发先读[当前进度](docs/DEVELOPMENT_STATUS.md)。核对[设计系统](docs/DESIGN_SYSTEM.md)、[动效公式与测量](docs/MOTION_GUIDELINES.md)、[页面证据](docs/UI_REVIEW_CHECKLIST.md)。
+- 在月份页或整理页点齿轮。外观可跟随系统，也可固定浅色或深色。底部三个操作按钮可分别关闭。滑动和两个复核入口保留。
+- 拖动判定力度默认 100%，可调 60% 至 150%。点「无感调节」，用一张已授权的照片试拖到希望触发的位置，松手后点应用。试拖不写进度，返回可放弃。
+- 在设置中管理「收藏夹相册」。底部最多显示四个，点色点可换色。点底部相册看系统目录中获授权的照片。照片按存储卷和相对路径识别，应用无法枚举云端分组或无可见照片的空目录。
+- 上滑达到判定距离后，可左右滑到目标。中间星标或轻甩只加入临时收藏，选中相册时会显示目标路径。松手并同意系统单张授权后，原图将移到目标目录，原目录中不再保留副本。支持同一存储卷的 Pictures 和 DCIM 子目录。当前目录不列为目标。
+- 撤销移动也会请求系统授权。取消保留原进度。新一轮替换撤销历史后，以前的移动不会自动还原。若图库被其他应用更改，先核对文件位置。
+
+## V0.3 验收入口
+
+当前为 0.3 调试候选版（versionCode 3）。本地交付包 delivery/v03/Picky-0.3-debug.apk 需使用相同签名才能覆盖原安装。以 app/build.gradle.kts 的 versionName 为准。恢复开发先读[当前进度](docs/DEVELOPMENT_STATUS.md)。核对[设计系统](docs/DESIGN_SYSTEM.md)、[动效公式与测量](docs/MOTION_GUIDELINES.md)、[页面证据](docs/UI_REVIEW_CHECKLIST.md)。
 
 重要界面修改调用 [$ui-design-review](.agents/skills/ui-design-review/SKILL.md)，从实际安装包采集对照截图和手势录屏。隔离测试机准备好脚本要求的 0/16 会话后运行 tools/Measure-Picky.ps1，分别进行普通计时、-Record、-TailCases、-UpCases，每次指定不同的 -OutputDirectory 与正确的 -Adb 路径。该脚本会操作测试队列。新证据不覆盖既有交付，未测项单列。

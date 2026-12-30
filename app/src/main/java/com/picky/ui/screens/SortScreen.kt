@@ -43,7 +43,8 @@ private enum class Load { READY, FAILED }
 @Composable
 fun SortScreen(
     deck: Deck, back: () -> Unit, queue: (Decision) -> Unit,
-    options: Options, settings: () -> Unit, choose: (Decision) -> Unit, undo: () -> Unit
+    options: Options, settings: () -> Unit, album: Album,
+    choose: (Decision, Folder?) -> Unit, undo: () -> Unit
 ) {
     val s = LocalStyle.current
     val top = deck.upcoming.firstOrNull()
@@ -52,13 +53,22 @@ fun SortScreen(
     val view = LocalView.current
     val reducedMotion = rememberReducedMotion()
     val scope = key(top?.key, next?.key, last?.first?.key) { rememberCoroutineScope() }
-    val motion = remember(scope, options.strength) {
-        CardMotion(scope, options.strength / 100f) { view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK) }
+    val folders = remember(album, options.pinned) { options.visible(album) }
+    val targets = remember(folders, top?.folder) { Targets(folders.filter { it.accepts(top?.folder) }) }
+    val motion = remember(scope, options.strength, targets) {
+        CardMotion(scope, options.strength / 100f, targets) { view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK) }
     }
     val states = remember { mutableStateMapOf<String, Load>() }
     val ready = top != null && states[top.key] != null && (next == null || states[next.key] != null)
     val active = ready && !motion.busy
-    val action by rememberUpdatedState(choose)
+    val latest by rememberUpdatedState(choose)
+    val action: (Decision) -> Unit = { latest(it, if (it == Decision.FAVORITE) motion.target else null) }
+    var viewing by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
+    val folder = folders.find { it.id == viewing }
+    if (folder != null) {
+        FolderScreen(folder, album.folders.getValue(folder), options) { viewing = null }
+        return
+    }
     Box(Modifier.fillMaxSize()) {
         val compact = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < 420
         val actionPadding = if (compact) 2.dp else s.gap
@@ -132,6 +142,9 @@ fun SortScreen(
                 }
                 // The measured photo viewport excludes the entire toolbar and action row.
                 EdgeDust(motion, reducedMotion, Modifier.matchParentSize().zIndex(3f))
+                if (motion.dragging && motion.emit == Decision.FAVORITE && targets.slots.size > 1) {
+                    AlbumTargets(targets, options, motion.target, motion.progress >= 1f, reducedMotion)
+                }
             }
             if (top != null && options.buttons.isNotEmpty()) {
                 Row(
@@ -152,6 +165,7 @@ fun SortScreen(
                 }
             } else if (options.buttons.isNotEmpty()) Spacer(Modifier.height(disk + actionPadding * 2))
             HorizontalDivider(Modifier.padding(horizontal = s.margin))
+            AlbumShortcuts(folders, options, album, !motion.busy) { viewing = it.id }
             Row(Modifier.fillMaxWidth().heightIn(min = if (compact) s.touchMin else s.secondarySize), verticalAlignment = Alignment.CenterVertically) {
                 val colors = ButtonDefaults.textButtonColors(contentColor = s.ink)
                 TextButton({ queue(Decision.REMOVE) }, Modifier.weight(1f), enabled = !motion.busy, colors = colors) {

@@ -3,7 +3,9 @@ package com.picky.domain
 // Volume-specific URI plus generation avoids matching a reused numeric ID after a rescan.
 val Photo.key: String get() = "$uri#$generation"
 
-data class Step(val photo: Photo, val direction: Decision, val before: Decision?)
+data class Step(val photo: Photo, val direction: Decision, val before: Decision?, val transfer: Transfer? = null) {
+    val mark get() = if (transfer == null) direction else Decision.KEEP
+}
 data class Mark(val photo: Photo, val kind: Decision)
 
 /** Only authorized photos are present in this projection. Hidden rows stay on disk. */
@@ -26,7 +28,7 @@ class Session {
         check(remaining.first() == step.photo)
         remaining.removeFirst()
         history.addLast(step)
-        mark(step.photo, step.direction)
+        mark(step.photo, step.mark)
     }
 
     fun rewind() {

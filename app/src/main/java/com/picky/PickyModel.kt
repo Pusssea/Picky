@@ -13,6 +13,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
+data class MoveRequest(val step: Step, val undo: Boolean)
+
 class PickyModel(app: Application) : AndroidViewModel(app) {
     private val media = MediaLibrary(app)
     private val db = Records(app)
@@ -35,6 +37,15 @@ class PickyModel(app: Application) : AndroidViewModel(app) {
     private var scan: Job? = null
     private var session = Session()
     private var restored = false
+    var moveRequest by mutableStateOf<MoveRequest?>(null)
+        private set
+    var revision by mutableIntStateOf(0)
+        private set
+    private var completingMove = false
+    var feedback by mutableStateOf<String?>(null)
+        private set
+    fun clearFeedback() { feedback = null }
+
     var access by mutableStateOf(app.access())
         private set
     var album by mutableStateOf<Album?>(null)
@@ -65,6 +76,7 @@ class PickyModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun refresh() {
+        if (moveRequest != null) return
         scan?.cancel()
         val current = getApplication<Application>().access()
         if (access != current || current == Access.NONE) {
@@ -130,9 +142,20 @@ class PickyModel(app: Application) : AndroidViewModel(app) {
         tab?.let { grid = session.queue(it).toList().asReversed() }
     }
 
-    fun decide(photo: Photo?, decision: Decision) {
+    fun decide(photo: Photo?, decision: Decision, target: Folder?) {
         operation {
             if (photo == null || session.remaining.firstOrNull()?.key != photo.key) return@operation
+            if (decision == Decision.FAVORITE && target != null) {
+                val source = photo.folder
+                if (!target.accepts(source) || album?.folders?.containsKey(target) != true) {
+                    feedback = "相册已变化，请重新选择"
+                    revision++
+                    return@operation
+                }
+                moveRequest = MoveRequest(Step(photo, decision, session.previous(photo),
+                    Transfer(requireNotNull(source).path, target.path)), false)
+                return@operation
+            }
             val step = Step(photo, decision, session.previous(photo))
             withContext(Dispatchers.IO) { db.decide(step) }
             session.apply(step)
@@ -144,9 +167,54 @@ class PickyModel(app: Application) : AndroidViewModel(app) {
         operation {
             val step = session.history.lastOrNull() ?: return@operation
             if (step.photo.key != expected?.key) return@operation
+            if (step.transfer != null) {
+                moveRequest = MoveRequest(step, true)
+                return@operation
+            }
             withContext(Dispatchers.IO) { db.rewind(step) }
             session.rewind()
             publish()
+        }
+    }
+
+    fun finishMove(granted: Boolean, failed: Boolean = false) {
+        val request = moveRequest ?: return
+        if (completingMove) return
+        completingMove = true
+        operation {
+            var rescan = true
+            try {
+                if (!granted) {
+                    feedback = if (failed) "无法申请系统授权，未移动照片" else "已取消移动"
+                    return@operation
+                }
+                val step = request.step
+                val expected = if (request.undo) session.history.lastOrNull()?.photo else session.remaining.firstOrNull()
+                check(expected?.key == step.photo.key)
+                val path = requireNotNull(step.transfer)
+                val move = if (request.undo) path.reverse() else path
+                val (photos, round) = withContext(Dispatchers.IO) {
+                    db.prepare(step, request.undo)
+                    media.move(step.photo, move)
+                    if (request.undo) db.rewind(step) else db.decide(step)
+                    val photos = media.scan()
+                    photos to db.read(photos)
+                }
+                session = round
+                album = photos
+                publish()
+                rescan = getApplication<Application>().access() != access
+                feedback = if (request.undo) "已移回原相册" else "已移入 ${move.to.trimEnd('/').substringAfterLast('/')}"
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                feedback = "未能确认移动结果，正在重新读取图库"
+            } finally {
+                completingMove = false
+                moveRequest = null
+                revision++
+                if (rescan) refresh()
+            }
         }
     }
 

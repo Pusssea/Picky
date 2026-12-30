@@ -1,5 +1,7 @@
 package com.picky
 
+import android.app.Activity
+import androidx.activity.result.IntentSenderRequest
 import android.content.Intent
 import android.database.ContentObserver
 import android.net.Uri
@@ -70,6 +72,7 @@ private fun PickyApp(model: PickyModel) {
         var pending: Job? = null
         val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
             override fun onChange(selfChange: Boolean) {
+                if (model.moveRequest != null) return
                 pending?.cancel()
                 pending = scope.launch {
                     delay(500)
@@ -85,6 +88,31 @@ private fun PickyApp(model: PickyModel) {
         }
     }
 
+    val writer = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) {
+        model.finishMove(it.resultCode == Activity.RESULT_OK)
+    }
+    val move = model.moveRequest
+    var launched by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(move) {
+        if (move == null) {
+            launched = false
+        } else if (!launched) {
+            try {
+                val uri = Uri.parse(move.step.photo.uri)
+                val intent = MediaStore.createWriteRequest(context.contentResolver, listOf(uri))
+                launched = true
+                writer.launch(IntentSenderRequest.Builder(intent.intentSender).build())
+            } catch (_: Exception) {
+                model.finishMove(false, failed = true)
+            }
+        }
+    }
+    LaunchedEffect(model.feedback) {
+        model.feedback?.let {
+            android.widget.Toast.makeText(context, it, android.widget.Toast.LENGTH_SHORT).show()
+            model.clearFeedback()
+        }
+    }
     val album = model.album
     val deck = model.deck
     val back = { model.navigate(false) }
@@ -103,9 +131,13 @@ private fun PickyApp(model: PickyModel) {
     var settings by rememberSaveable { mutableStateOf(false) }
     val holder = rememberSaveableStateHolder()
     val openSettings = { settings = true }
-    BackHandler(model.sorting && !settings) { back() }
+    LaunchedEffect(model.sorting) {
+        if (model.sorting) holder.removeState("months")
+    }
+    BackHandler(model.sorting && !settings) { if (move == null) back() }
     when {
-        settings -> SettingsScreen(model.options, model::configure, album?.photos?.firstOrNull()) { settings = false }
+        move != null -> CircularProgressIndicator()
+        settings -> SettingsScreen(model.options, model::configure, album) { settings = false }
         model.access == Access.NONE -> Column(
             Modifier.padding(LocalStyle.current.margin), horizontalAlignment = Alignment.CenterHorizontally
         ) {
@@ -127,8 +159,11 @@ private fun PickyApp(model: PickyModel) {
             if (model.access == Access.PARTIAL) request else model::refresh)
         tab != null && deck != null -> ReviewScreen(tab, model.grid, deck,
             model::show, model::changeMark, trash)
-        model.sorting && deck != null -> SortScreen(deck, back, model::show, model.options, openSettings,
-            { model.decide(deck.upcoming.firstOrNull(), it) }, { model.undo(deck.previous?.first) })
+        model.sorting && deck != null -> key(model.revision) {
+            SortScreen(deck, back, model::show, model.options, openSettings, album,
+                { decision, target -> model.decide(deck.upcoming.firstOrNull(), decision, target) },
+                { model.undo(deck.previous?.first) })
+        }
         else -> holder.SaveableStateProvider("months") {
             MonthsScreen(album, model.access == Access.PARTIAL, request, openSettings, deck,
                 { model.navigate(true) }) {

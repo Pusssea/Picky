@@ -12,10 +12,17 @@ val Context.preferences by preferencesDataStore("picky")
 val resumeSort = booleanPreferencesKey("resume_sort")
 
 /** Single writer owned by PickyModel. A swipe touches one ordered row and one queue row. */
-class Records(context: Context) : SQLiteOpenHelper(context, "picky.db", null, 2) {
+class Records(context: Context) : SQLiteOpenHelper(context, "picky.db", null, 3) {
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("CREATE TABLE deck (position INTEGER PRIMARY KEY, photo TEXT UNIQUE, direction TEXT, prior TEXT, decided INTEGER UNIQUE)")
         db.execSQL("CREATE TABLE marks (photo TEXT PRIMARY KEY, kind TEXT NOT NULL)")
+        addTransfers(db)
+    }
+
+    private fun addTransfers(db: SQLiteDatabase) {
+        db.execSQL("ALTER TABLE deck ADD COLUMN source TEXT")
+        db.execSQL("ALTER TABLE deck ADD COLUMN destination TEXT")
+        db.execSQL("CREATE TABLE transfers (photo TEXT PRIMARY KEY, source TEXT, destination TEXT, prior TEXT, undo INTEGER)")
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
@@ -24,9 +31,11 @@ class Records(context: Context) : SQLiteOpenHelper(context, "picky.db", null, 2)
             db.execSQL("UPDATE deck SET decided=position WHERE direction IS NOT NULL")
             db.execSQL("CREATE UNIQUE INDEX deck_decided ON deck(decided)")
         }
+        if (oldVersion < 3) addTransfers(db)
     }
 
     fun start(photos: List<Photo>) = writableDatabase.transaction {
+        execSQL("DELETE FROM transfers")
         execSQL("DELETE FROM deck")
         compileStatement("INSERT INTO deck(photo) VALUES (?)").use { insert ->
             for (photo in photos) {
@@ -36,15 +45,38 @@ class Records(context: Context) : SQLiteOpenHelper(context, "picky.db", null, 2)
         }
     }
 
+    // Journal the authorized operation before touching MediaStore. Recovery never moves a file.
+    fun prepare(step: Step, undo: Boolean) {
+        val path = requireNotNull(step.transfer)
+        writableDatabase.execSQL("INSERT OR REPLACE INTO transfers VALUES (?,?,?,?,?)",
+            arrayOf<Any?>(step.photo.key, path.from, path.to, step.before?.name, if (undo) 1 else 0))
+    }
+
+    private fun recover(visible: Map<String, Photo>) {
+        readableDatabase.rawQuery("SELECT photo, source, destination, prior, undo FROM transfers", null).use {
+            while (it.moveToNext()) {
+                val photo = visible[it.getString(0)] ?: continue
+                val path = Transfer(it.getString(1), it.getString(2))
+                val undo = it.getInt(4) != 0
+                val step = Step(photo, Decision.FAVORITE, it.getString(3)?.let(Decision::valueOf), path)
+                if (photo.folder?.path == (if (undo) path.from else path.to)) {
+                    if (undo) rewind(step) else decide(step)
+                } else writableDatabase.execSQL("DELETE FROM transfers WHERE photo=?", arrayOf(photo.key))
+            }
+        }
+    }
+
     fun read(album: Album): Session {
         val visible = album.photos.associateBy { it.key }
+        recover(visible)
         val session = Session()
-        readableDatabase.rawQuery("SELECT photo, direction, prior FROM deck ORDER BY decided, position", null).use {
+        readableDatabase.rawQuery("SELECT photo, direction, prior, source, destination FROM deck ORDER BY decided, position", null).use {
             while (it.moveToNext()) {
                 val photo = visible[it.getString(0)] ?: continue
                 if (it.isNull(1)) session.remaining.addLast(photo)
                 else session.history.addLast(Step(photo, Decision.valueOf(it.getString(1)),
-                    it.getString(2)?.let(Decision::valueOf)))
+                    it.getString(2)?.let(Decision::valueOf),
+                    it.getString(3)?.let { source -> Transfer(source, it.getString(4)) }))
             }
         }
         readableDatabase.rawQuery("SELECT photo, kind FROM marks ORDER BY rowid", null).use {
@@ -64,13 +96,15 @@ class Records(context: Context) : SQLiteOpenHelper(context, "picky.db", null, 2)
 
     fun decide(step: Step) = writableDatabase.transaction {
         // After access changes, cards may be processed out of their original order.
-        execSQL("UPDATE deck SET direction=?,prior=?,decided=(SELECT COALESCE(MAX(decided),0)+1 FROM deck) WHERE photo=?",
-            arrayOf(step.direction.name, step.before?.name, step.photo.key))
-        writeMark(step.photo.key, step.direction)
+        execSQL("UPDATE deck SET direction=?,prior=?,source=?,destination=?,decided=(SELECT COALESCE(MAX(decided),0)+1 FROM deck) WHERE photo=?",
+            arrayOf(step.direction.name, step.before?.name, step.transfer?.from, step.transfer?.to, step.photo.key))
+        if (step.transfer != null) execSQL("DELETE FROM transfers WHERE photo=?", arrayOf(step.photo.key))
+        writeMark(step.photo.key, step.mark)
     }
 
     fun rewind(step: Step) = writableDatabase.transaction {
-        execSQL("UPDATE deck SET direction=NULL,prior=NULL,decided=NULL WHERE photo=?", arrayOf(step.photo.key))
+        execSQL("UPDATE deck SET direction=NULL,prior=NULL,source=NULL,destination=NULL,decided=NULL WHERE photo=?", arrayOf(step.photo.key))
+        if (step.transfer != null) execSQL("DELETE FROM transfers WHERE photo=?", arrayOf(step.photo.key))
         writeMark(step.photo.key, step.before)
     }
 
@@ -78,6 +112,7 @@ class Records(context: Context) : SQLiteOpenHelper(context, "picky.db", null, 2)
 
     fun confirmed(keys: List<String>) = writableDatabase.transaction {
         for (key in keys) {
+            execSQL("DELETE FROM transfers WHERE photo=?", arrayOf(key))
             writeMark(key, null)
             execSQL("DELETE FROM deck WHERE photo=?", arrayOf(key))
         }

@@ -12,7 +12,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.unit.IntSize
-import com.picky.domain.Decision
+import com.picky.domain.*
 import com.picky.ui.gesture.DragPhysics
 import com.picky.ui.gesture.MotionSpec as Spec
 import com.picky.ui.gesture.SwipeRules
@@ -22,7 +22,7 @@ import kotlin.math.abs
 import kotlin.math.max
 
 @Stable
-class CardMotion(private val scope: CoroutineScope, private val strength: Float, private val haptic: () -> Unit) {
+class CardMotion(private val scope: CoroutineScope, private val strength: Float, private val targets: Targets, private val haptic: () -> Unit) {
     var bounds = IntSize.Zero
     private var rawOffset = Offset.Zero
     var visualOffset by mutableStateOf(Offset.Zero)
@@ -37,7 +37,9 @@ class CardMotion(private val scope: CoroutineScope, private val strength: Float,
         private set
     val angle: Float get() = DragPhysics.angle(visualOffset, bounds.width)
 
-    private var drag: SwipeRules? = null
+    var target by mutableStateOf<Folder?>(null)
+        private set
+    private var drag by mutableStateOf<SwipeRules?>(null)
     val dragging: Boolean get() = drag != null
     private val velocity = VelocityTracker()
     private var lastEvent = 0L
@@ -63,10 +65,15 @@ class CardMotion(private val scope: CoroutineScope, private val strength: Float,
         velocity.addPosition(time, position)
         lastEvent = time
         rawOffset += change
-        if (rules.move(rawOffset.x, rawOffset.y)) {
+        // After crossing the upward threshold, sweep horizontally between albums.
+        val aiming = targets.slots.size > 1 && rules.direction == Decision.FAVORITE &&
+            -rawOffset.y >= rules.verticalThreshold
+        if (rules.move(if (aiming) 0f else rawOffset.x, rawOffset.y)) {
             goldAccent = rules.direction == Decision.FAVORITE
             haptic()
         }
+        target = if (rules.direction == Decision.FAVORITE && rules.progress >= 1f)
+            targets.nearest(position.x / bounds.width) else null
         if (rules.direction != Decision.FAVORITE || rules.progress < 1f) goldAccent = false
         visualOffset = DragPhysics.visual(rawOffset, rules.verticalThreshold)
         progress = rules.progress
@@ -82,6 +89,7 @@ class CardMotion(private val scope: CoroutineScope, private val strength: Float,
         val vy = if (recent) speed.y else 0f
         val action = if (cancelled) null else rules.release(vx, vy)
         if (action == null) {
+            target = null
             goldAccent = false
             emit = null
             scope.launch { settle() }

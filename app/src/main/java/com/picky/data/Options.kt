@@ -1,16 +1,23 @@
 package com.picky.data
 
 import androidx.datastore.preferences.core.*
-import com.picky.domain.Decision
+import com.picky.domain.*
 
 enum class Appearance(val label: String) { SYSTEM("跟随系统"), LIGHT("浅色"), DARK("深色") }
 
 data class Options(
     val appearance: Appearance = Appearance.SYSTEM,
     val strength: Int = 100,
-    val buttons: Set<Decision> = Decision.entries.toSet()
-)
+    val buttons: Set<Decision> = Decision.entries.toSet(),
+    val pinned: Set<String>? = null,
+    val colors: Map<String, Int> = emptyMap()
+) {
+    fun visible(album: Album): List<Folder> = album.folders.keys
+        .filter { pinned?.contains(it.id) ?: it.movable }.take(4)
+}
 
+private val pins = stringSetPreferencesKey("folders")
+private val palette = stringSetPreferencesKey("folder_colors")
 private val mode = stringPreferencesKey("appearance")
 private val force = intPreferencesKey("swipe_percent")
 private val actions = stringSetPreferencesKey("tap_actions")
@@ -18,10 +25,16 @@ private val actions = stringSetPreferencesKey("tap_actions")
 fun Preferences.options() = Options(
     Appearance.entries.find { it.name == this[mode] } ?: Appearance.SYSTEM,
     (this[force] ?: 100).coerceIn(60, 150),
-    Decision.entries.filterTo(mutableSetOf()) { this[actions]?.contains(it.name) != false }
+    Decision.entries.filterTo(mutableSetOf()) { this[actions]?.contains(it.name) != false },
+    this[pins],
+    this[palette].orEmpty().mapNotNull { item ->
+        item.substringBefore(':').toIntOrNull()?.let { item.substringAfter(':') to it }
+    }.toMap()
 )
 
 fun MutablePreferences.save(options: Options) {
+    options.pinned?.let { this[pins] = it }
+    this[palette] = options.colors.mapTo(mutableSetOf()) { "${it.value}:${it.key}" }
     this[mode] = options.appearance.name
     this[force] = options.strength
     this[actions] = options.buttons.mapTo(mutableSetOf()) { it.name }

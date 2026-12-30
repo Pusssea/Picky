@@ -3,6 +3,8 @@ package com.picky.data
 import android.Manifest.permission.*
 import android.content.ContentUris
 import android.content.Context
+import android.content.ContentValues
+import android.net.Uri
 import android.content.pm.PackageManager
 import android.os.Build
 import android.provider.MediaStore
@@ -31,10 +33,28 @@ fun Context.access(): Access {
 }
 
 class MediaLibrary(private val context: Context) {
+    // Recheck the URI generation and path after the system permission sheet closes.
+    fun move(photo: Photo, transfer: Transfer) {
+        val source = requireNotNull(photo.folder)
+        require(source.path == transfer.from && Folder(source.volume, transfer.to).accepts(source))
+        val resolver = context.contentResolver
+        val uri = Uri.parse(photo.uri)
+        fun currentPath(): String? = resolver.query(uri, arrayOf(Media.RELATIVE_PATH, Media.GENERATION_ADDED),
+            null, null, null)?.use {
+            if (it.moveToFirst() && it.getLong(1) == photo.generation) it.getString(0) else null
+        }
+        check(currentPath() == transfer.from)
+        val values = ContentValues().apply { put(Media.RELATIVE_PATH, transfer.to) }
+        check(resolver.update(uri, values, "${Media.GENERATION_ADDED}=? AND ${Media.RELATIVE_PATH}=?",
+            arrayOf(photo.generation.toString(), transfer.from)) == 1)
+        check(currentPath() == transfer.to)
+    }
+
     suspend fun scan(): Album {
         val columns = arrayOf(Media._ID, Media.VOLUME_NAME, Media.DATE_TAKEN,
-            Media.DATE_MODIFIED, Media.DATE_ADDED, Media.GENERATION_ADDED)
+            Media.DATE_MODIFIED, Media.DATE_ADDED, Media.GENERATION_ADDED, Media.RELATIVE_PATH)
         val zone = ZoneId.systemDefault()
+        val folders = mutableMapOf<String, Folder>()
         val images = ArrayList<Photo>()
         val cursor = context.contentResolver.query(
             Media.getContentUri(MediaStore.VOLUME_EXTERNAL), columns,
@@ -49,7 +69,11 @@ class MediaLibrary(private val context: Context) {
                 val local = Instant.ofEpochMilli(millis).atZone(zone)
                 val id = it.getLong(0)
                 val uri = ContentUris.withAppendedId(Media.getContentUri(it.getString(1)), id)
-                images.add(Photo(id, uri.toString(), local.year * 100 + local.monthValue, it.getLong(5)))
+                val folder = it.getString(6)?.takeIf(String::isNotBlank)?.let { path ->
+                    val volume = it.getString(1)
+                    folders.getOrPut("$volume:$path") { Folder(volume, path) }
+                }
+                images.add(Photo(id, uri.toString(), local.year * 100 + local.monthValue, it.getLong(5), folder))
             }
         }
         return Album(images)

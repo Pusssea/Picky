@@ -24,8 +24,9 @@ import com.picky.ui.theme.LocalStyle
 import kotlin.math.*
 
 @Composable
-fun SettingsScreen(options: Options, change: (Options) -> Unit, sample: Photo?, back: () -> Unit) {
+fun SettingsScreen(options: Options, change: (Options) -> Unit, album: Album?, back: () -> Unit) {
     val s = LocalStyle.current
+    val sample = album?.photos?.firstOrNull()
     var calibrate by rememberSaveable { mutableStateOf(false) }
     val close = { if (calibrate) calibrate = false else back() }
     BackHandler { close() }
@@ -63,6 +64,7 @@ fun SettingsScreen(options: Options, change: (Options) -> Unit, sample: Photo?, 
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Slider(value, { value = it }, Modifier.weight(1f), valueRange = 60f..150f,
+                    colors = SliderDefaults.colors(inactiveTrackColor = s.rule),
                     onValueChangeFinished = { change(options.copy(strength = value.roundToInt())) })
                 TextButton({ calibrate = true }, enabled = sample != null) { Text("无感调节") }
             }
@@ -81,6 +83,8 @@ fun SettingsScreen(options: Options, change: (Options) -> Unit, sample: Photo?, 
                     }
                 }
             }
+            HorizontalDivider()
+            if (album != null) AlbumPreferences(album, options, change)
             Spacer(Modifier.height(s.gap))
         }
     }

@@ -1,5 +1,19 @@
 # Picky UI 审查清单
 
+## 0.4.0 实测记录
+
+相对目录 delivery/v040。基线 0.3.1 哈希 57A5B070 开头，最终 8718368 哈希 0C16DE41 开头。Android 15 API 35 隔离 Picky AVD，软件渲染，720×1520、280 dpi、字体 1.0、系统默认动画，横屏 1520×720。使用 Pictures/PickyTest 下 16 张测试图，Camera 下增加 3 组各 3 张副本和一张长截图，后加 9 张 9 月火箭副本。没有用户照片。下表区分阶段包与最终包，截图名省略 .png。
+
+|阶段与场景|操作、结果与证据|
+|---|---|
+|基线与迁移|baseline、oldReview、oldPreview、oldKeep、oldMonths 对照 progressHome、modes。baseline.db → migrated.db 继承保留 1、收藏 2、待删 4。原自定义目录未进入新轮。|
+|阶段包，跨模式与默认收纳|pk1 的 9 张分 3 组，孤张未进入。up、recoverPreview、rescued.db 记录上滑及复核。coffeeSheet、system、moved.txt 仅 coffee-2.png 从 Camera 移到 PickyTest，移回后 moveUndo.txt 与 before.txt 一致。autoKeep、midway、normal4.db 显示前两组完成，逐张只剩 4 张。normalKeep.db 中 39#84 保留，cats2.db 只含 40#85 和 41#86。settingStar、autoStar、cold 验证自动收藏及重启，临时收藏 5、待删 7。|
+|最终包，构图与面板|旧 nine、nineWide 的固定三列浪费横图空间，wideSheet 的路径露出不完整。改为按比例选列数，面板完全展开并可滚动。finalNine、finalWide 竖屏两列、横屏两行，完整展示 9 张。finalWideSheet、finalSheet 中路径及重新选择可见。finalPick.mp4 约 1.0–1.6 秒及 finalPick-frames.jpg、finalDissolve 显示选中图居中放大、其他图按照片颜色散开。|
+|最终包，取消与撤回|finalAuth 拒绝移动，denied.db 的 9 张未处理，denied.txt 与 ninebefore.txt 相同。finalShort 和 finalLeft 保持待删 7、收藏 5。右上照片右滑 finalGreen → finalRight，47#123 保留，待删 15。finalUndo 恢复 9 张，待删 7。上滑同张 finalUp 收藏 6、待删 15。对应同名数据库核对身份。|
+|最终包，复核与跨月|finalQueue、finalPreview → buttonKeep、buttonStar、finalRescued.db 待删依次 15、14、13，收藏变成 7。protected 旧组撤回已禁用。lastMonth 仅 12 月一张，9 月无勾选。finalLong → longCross → finalReverse 回到 0/1，longKept → longUndo 恢复 45#90。再次保留后 zero、zeroCold、zeroFav 显示待整理 0，仍能查看 7 张临时收藏。finalPhotos.txt 与 ninebefore.txt 一致。|
+
+审查单 1–20 的布局、文案、圆角、留白与方向提示在以上场景通过。21–26 中拖动、重选、撤回、拒绝写授权、恢复、旋转与冷启动按表实测。复用既有图标颜色，本轮未独立测色和读屏。未测真机触感、高刷及帧时间、低内存、大图库、真实连拍的召回率、极端字号、减动效、部分权限切换和移动中杀进程。未自动确认系统回收请求。软件渲染录屏仅核对动作顺序。
+
 ## 0.3.1 实测记录
 
 证据相对 delivery/v031。API 35 Android 15 隔离 Picky AVD 只读启动，软件渲染，720×1520、280 dpi、字体 1.0、系统默认动画，横屏 1520×720。16 张原测试图，另在 Trips、QQ、bilibili 下放测试副本。基线 0.3 已覆盖安装核对哈希。无用户照片。

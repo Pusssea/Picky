@@ -1,3 +1,9 @@
+# Picky V0.4.0 调试候选版
+
+应用源码 8718368，前序 99458e9、13238bb。交付 delivery/v040/Picky-0.4.0-debug.apk，versionName 0.4.0，versionCode 5。SHA-256 0C16DE41B452628F37A9F2FDEE0370C28DDFE21E0DB64985D86A81F2FD7D19CD。v2 验签成功，模拟器安装包哈希一致。离线 testDebugUnitTest、assembleDebug、lintDebug 成功，35 项测试通过，lint 无问题。见 build-final.log、tests.csv、signature.txt、installed.txt、UI_REVIEW_CHECKLIST.md。
+
+SQLite v5 将旧版最后一轮的决定补入长期记录，已有复核结果优先。v6 记录 PK 组与文件移动时共同提交的其他照片。新轮次替换当前排列和撤销历史，保留长期记录。临时收藏、待删除与保留共用一份本地分类，复核改动优先于历史。清除应用数据会丢失本地分类。相似度和目录识别使用本地启发式规则。真机、多厂商图库、大规模相似度表现和授权变化中的异常恢复仍待验。
+
 # Picky V0.3.1 调试候选版
 
 源码 74bb470，前序 6a678a9、edb48e6。交付 delivery/v031/Picky-0.3.1-debug.apk，versionCode 4，SHA-256 57A5B07007FA654EDF4A7C8C98CAE6CE9AFA17DA3F50E2D4CDAF6D9226DA662F。签名 v2 通过，安装后设备哈希一致。离线 testDebugUnitTest、assembleDebug、lintDebug 成功，27 项单测、lint 均通过。见 build-final.log、tests.csv、signature.txt、installed.txt、UI_REVIEW_CHECKLIST.md。基线 0.3 包哈希 5DAA6EB8 开头。

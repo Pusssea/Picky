@@ -1,6 +1,14 @@
 package com.picky.ui.screens
 
 import androidx.compose.foundation.*
+import androidx.compose.foundation.gestures.*
+import androidx.compose.ui.input.pointer.*
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import kotlin.math.ceil
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -26,24 +34,19 @@ private fun monthText(key: Int) = "${key / 100} 年 ${key % 100} 月"
 @Composable
 fun MonthsScreen(
     album: Album, partial: Boolean, request: () -> Unit,
-    resume: Deck?, continueSort: () -> Unit, start: (MonthRange) -> Unit
+    resume: Deck?, continueSort: () -> Unit, start: (Set<Int>) -> Unit
 ) {
     val s = LocalStyle.current
     var selected by rememberSaveable { mutableStateOf<Int?>(null) }
-    // Keep the first tap distinct from the chronological start of a reverse selection.
-    var anchor by rememberSaveable { mutableStateOf<Int?>(null) }
-    var end by rememberSaveable { mutableStateOf<Int?>(null) }
-    val range = anchor?.let { first ->
-        val last = end ?: first
-        if (first == 0) MonthRange.Everything else MonthRange(minOf(first, last), maxOf(first, last))
-    }
+    var selection by rememberSaveable { mutableStateOf(intArrayOf()) }
+    val range = selection.toSet().intersect(album.months.keys)
     val count = album.count(range)
     val year = selected?.takeIf { it in album.years } ?: album.years.last()
     val index = album.years.indexOf(year)
-    val all = range?.all == true
+    val all = range.size == album.months.size
     Column(Modifier.fillMaxSize().padding(horizontal = s.margin)) {
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-            val thumb = ((maxHeight - 160.dp) / 4 - 36.dp - s.monthInset).coerceIn(60.dp, 150.dp)
+            val thumb = ((maxHeight - 160.dp) / 4 - 40.dp - s.monthInset).coerceIn(60.dp, 150.dp)
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 Row(Modifier.fillMaxWidth().heightIn(min = 80.dp), verticalAlignment = Alignment.CenterVertically) {
                     Wordmark()
@@ -63,42 +66,25 @@ fun MonthsScreen(
                         }
                     }
                     Row(Modifier.align(Alignment.CenterVertically).heightIn(min = s.touchMin).toggleable(all, role = Role.Checkbox) {
-                        anchor = if (it) 0 else null
-                        end = null
+                        selection = if (it) album.months.keys.toIntArray() else intArrayOf()
                     }, verticalAlignment = Alignment.CenterVertically) {
                         Text("全部照片", color = if (all) s.accent else s.ink, style = s.type.bodyMedium)
                         Spacer(Modifier.width(6.dp))
                         Checkbox(all, onCheckedChange = null, modifier = Modifier.size(20.dp))
                     }
                 }
-                for (row in 0..3) {
-                    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
-                        for (column in 1..3) {
-                            val month = year * 100 + row * 3 + column
-                            MonthCell(
-                                month, album.months[month].orEmpty(), range, month == anchor,
-                                thumb, Modifier.weight(1f).fillMaxHeight()
-                            ) {
-                                val next = MonthRange.tap(range, month)
-                                if (next == null || next.start == next.end) {
-                                    anchor = next?.start
-                                    end = null
-                                } else end = month
-                            }
-                        }
-                    }
-                }
+                MonthGrid(year, thumb, album, range) { selection = it.toIntArray() }
             }
         }
         HorizontalDivider()
-        val continuing = range == null && resume != null
-        if (range != null || resume != null) {
+        val continuing = range.isEmpty() && resume != null
+        if (range.isNotEmpty() || resume != null) {
             Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (range != null) {
+                if (range.isNotEmpty()) {
                     val label = when {
                         all -> "全部照片"
-                        range.start == range.end -> monthText(range.start)
-                        else -> "${monthText(range.start)} – ${monthText(range.end)}"
+                        range.size == 1 -> monthText(range.first())
+                        else -> "已选 ${range.size} 个月"
                     }
                     Text(label, Modifier.weight(1f), style = s.type.bodyMedium)
                     Text("$count 张", style = s.type.bodyMedium, color = s.muted)
@@ -109,39 +95,79 @@ fun MonthsScreen(
             }
         } else Spacer(Modifier.height(48.dp))
         PrimaryAction(
-            if (continuing) "继续整理" else if (range == null) "选择月份" else "开始整理",
+            if (continuing) "继续整理" else if (range.isEmpty()) "选择月份" else "开始整理",
             enabled = count > 0 || continuing
         ) {
-            if (range != null) start(range) else continueSort()
+            if (range.isNotEmpty()) start(range) else continueSort()
         }
         Spacer(Modifier.height(s.gap))
     }
 }
 
+@Composable
+private fun MonthGrid(year: Int, thumb: Dp, album: Album, range: Set<Int>, update: (Set<Int>) -> Unit) {
+    val cells = remember(year) { mutableMapOf<Int, LayoutCoordinates>() }
+    var grid by remember(year) { mutableStateOf<LayoutCoordinates?>(null) }
+    val current by rememberUpdatedState(range)
+    val haptic = LocalHapticFeedback.current
+    Column(Modifier.onGloballyPositioned { grid = it }
+        .pointerInput(year, album.months.keys) {
+            fun hit(point: Offset): Int? {
+                val parent = grid?.takeIf { it.isAttached } ?: return null
+                return cells.entries.firstOrNull { (_, cell) ->
+                    cell.isAttached && parent.localBoundingBoxOf(cell, clipBounds = false).contains(point)
+                }?.key
+            }
+            awaitEachGesture {
+                val down = awaitFirstDown(requireUnconsumed = false)
+                val first = hit(down.position) ?: return@awaitEachGesture
+                val press = awaitLongPressOrCancellation(down.id) ?: return@awaitEachGesture
+                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                val picked = current.toMutableSet()
+                picked.add(first)
+                update(picked)
+                var last = down.position
+                do {
+                    // Consume UP before the individual cell can toggle the first month off.
+                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                    val change = event.changes.firstOrNull { it.id == press.id } ?: break
+                    if (change.isConsumed) break
+                    change.consume()
+                    val delta = change.position - last
+                    val steps = ceil(delta.getDistance() / 6.dp.toPx()).toInt().coerceAtLeast(1)
+                    var changed = false
+                    for (i in 1..steps) {
+                        hit(last + delta * (i.toFloat() / steps))?.let { if (picked.add(it)) changed = true }
+                    }
+                    if (changed) update(picked)
+                    last = change.position
+                } while (change.pressed)
+            }
+        }) {
+        for (row in 0..3) {
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+                for (column in 1..3) {
+                    val month = year * 100 + row * 3 + column
+                    val photos = album.months[month].orEmpty()
+                    MonthCell(month, photos, month in range, thumb,
+                        Modifier.weight(1f).fillMaxHeight().onGloballyPositioned {
+                            if (photos.isNotEmpty()) cells[month] = it else cells.remove(month)
+                        }) { update(range.toggleMonth(month)) }
+                }
+            }
+        }
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun MonthCell(month: Int, photos: List<Photo>, range: MonthRange?, anchor: Boolean, thumb: Dp,
+private fun MonthCell(month: Int, photos: List<Photo>, picked: Boolean, thumb: Dp,
                       modifier: Modifier, onClick: () -> Unit) {
     val s = LocalStyle.current
     val enabled = photos.isNotEmpty()
-    val inRange = range != null && month in range
-    val picked = inRange && enabled
-    val fg = if (anchor) s.paper else if (enabled) s.ink else s.muted.copy(alpha = .45f)
-    // Only round the outside corners of the band. The photo keeps its own inset and radius.
-    val number = month % 100
-    val left = number % 3 != 1 && range != null && month - 1 in range
-    val right = number % 3 != 0 && range != null && month + 1 in range
-    val above = number > 3 && range != null && month - 3 in range
-    val below = number <= 9 && range != null && month + 3 in range
-    val band = RoundedCornerShape(
-        topStart = if (above || left) 0.dp else s.monthRadius,
-        topEnd = if (above || right) 0.dp else s.monthRadius,
-        bottomStart = if (below || left) 0.dp else s.monthRadius,
-        bottomEnd = if (below || right) 0.dp else s.monthRadius
-    )
-    Column(modifier.background(if (inRange) s.selection else Color.Transparent, band)
-        .clip(RoundedCornerShape(s.monthRadius))
-        .background(if (anchor) s.accent else Color.Transparent)
+    val fg = if (enabled) s.ink else s.muted.copy(alpha = .45f)
+    Column(modifier.padding(2.dp).clip(RoundedCornerShape(s.monthRadius))
+        .background(if (picked) s.selection else Color.Transparent)
         .semantics { selected = picked }
         .clickable(enabled = enabled, onClick = onClick)
         .padding(start = s.monthInset, top = s.monthInset, end = s.monthInset)) {
@@ -159,7 +185,7 @@ private fun MonthCell(month: Int, photos: List<Photo>, range: MonthRange?, ancho
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalArrangement = Arrangement.Center) {
             Text("${month % 100} 月", Modifier.align(Alignment.CenterVertically).padding(end = 4.dp), color = fg, style = s.type.titleSmall)
-            if (enabled) Text("${photos.size}", color = if (anchor) fg else s.muted,
+            if (enabled) Text("${photos.size}", color = if (picked) s.ink else s.muted,
                 style = s.type.bodySmall, modifier = Modifier.align(Alignment.CenterVertically).semantics {
                     contentDescription = "${photos.size} 张"
                 })

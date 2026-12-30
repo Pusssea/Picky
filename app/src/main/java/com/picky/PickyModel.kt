@@ -83,7 +83,7 @@ class PickyModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { prefs.edit { it[resumeSort] = enter } }
     }
 
-    fun start(range: MonthRange) {
+    fun start(range: Set<Int>) {
         if (starting) return
         starting = true
         operation {

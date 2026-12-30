@@ -77,7 +77,7 @@ private fun PickyApp(model: PickyModel = viewModel()) {
     val back = { model.navigate(false) }
     val tab = model.tab
     val trash = rememberTrashRequest(model::trashed)
-    var replacement by remember { mutableStateOf<com.picky.domain.MonthRange?>(null) }
+    var replacement by remember { mutableStateOf<Set<Int>?>(null) }
     replacement?.let { range ->
         AlertDialog(
             onDismissRequest = { replacement = null },

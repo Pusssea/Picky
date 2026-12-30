@@ -1,5 +1,11 @@
 # Picky 默认杂志主题
 
+## 0.3 月份多选
+
+月份独立多选，每格留 2dp 间隙，选中底色 selection，勾选用 accent，取消红色区间起点和跨月连带。多选摘要按月份个数与实际张数显示。
+
+## 0.2 历史基线
+
 适用 0.2 候选版 92c624b。下文路径相对 app/src/main/java/com/picky/。动效见 [MOTION_GUIDELINES](MOTION_GUIDELINES.md)，截图索引见 [UI_REVIEW_CHECKLIST](UI_REVIEW_CHECKLIST.md)。参数是当前实现，验收另记。
 
 ## 产品与品牌

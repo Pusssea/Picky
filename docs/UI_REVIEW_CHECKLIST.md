@@ -1,5 +1,17 @@
 # Picky UI 审查清单
 
+## 0.3.1 实测记录
+
+证据相对 delivery/v031。API 35 Android 15 隔离 Picky AVD 只读启动，软件渲染，720×1520、280 dpi、字体 1.0、系统默认动画，横屏 1520×720。16 张原测试图，另在 Trips、QQ、bilibili 下放测试副本。基线 0.3 已覆盖安装核对哈希。无用户照片。
+
+|页面或动作|验收及证据|
+|---|---|
+|快捷入口与撤回|通过。oldDeck → style，过滤 QQ、bilibili 且不显示色点。styleSettings 默认 100% 与关闭撤回。onSettings 开启撤回，dense、reverse、kept、undo 验证长图右滑与撤回。最终 finalOff、below、noDust、finalReverse、finalLandscape 验证 0% 与撤回关闭、短拖回弹、反向、长图完整，progress 0/1，待删 4，收藏 2。|
+|临时收藏|通过。oldFav、oldPreview → favorites、starPreview、saveDialog。singleAuth 后点拒绝，denied.txt 与 before.txt 相同，denied.png 仍为两张。entered、batchRequest、filed 显示新建 Coast 并一次申请两张，文件路径已更改。batchUndo 后原图路径与标识恢复。旧阶段恢复顺序反转，最终版已修复。|
+|可选授权|通过。mediaAccess、manager、managed、access2 记录 Android 15 系统入口和开启过程。aim、noPromptResult、direct.txt 显示未单独授权的 long.png 移到 Pictures/Coast/，无须再次点允许。directUndo.txt 与 before.txt 一致。重启后 selectExisting 仍可选空 Coast。singleResult.txt 和 singleUndo.txt 验证另一相册单张存入与撤回。|
+|最终批次|通过。finalDeck、finalFavorites、finalSelection、finalPicker、finalFiled、finalRestored。特殊权限开启，未额外确认。finalFiled.txt 仅 moon.png 与 chelsea.png 改至 Pictures/Coast/。finalRestored.txt 与 before.txt 哈希相同，finalFavorites.png 与 finalRestored.png 哈希相同。|
+|未测|Android 11 及其他厂商系统、真机触感、高刷、性能、减动效、大字体、大图库、混合失败或移动时进程中止、权限缩小复测。未执行回收。|
+
 ## 0.3 月份多选
 
 月份 1–4 复测点一月和三月，二月应留白。再从一月长按拖到三月，二月应追加。换年、空月、重复经过和全部照片分别验证。

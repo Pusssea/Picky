@@ -1,3 +1,9 @@
+# Picky V0.3.1 调试候选版
+
+源码 74bb470，前序 6a678a9、edb48e6。交付 delivery/v031/Picky-0.3.1-debug.apk，versionCode 4，SHA-256 57A5B07007FA654EDF4A7C8C98CAE6CE9AFA17DA3F50E2D4CDAF6D9226DA662F。签名 v2 通过，安装后设备哈希一致。离线 testDebugUnitTest、assembleDebug、lintDebug 成功，27 项单测、lint 均通过。见 build-final.log、tests.csv、signature.txt、installed.txt、UI_REVIEW_CHECKLIST.md。基线 0.3 包哈希 5DAA6EB8 开头。
+
+撤回默认关闭。临时收藏的移动与当前整理进度独立，SQLite v4 为移动恢复记录新增 review 字段。开启撤回后，临时收藏本次打开期间可撤回最近一批成功存入的照片。新相册路径保存在 DataStore，首次存图时才创建系统目录。可选媒体管理会影响系统回收提示，必须保留应用内确认。隔离模拟器已关闭。
+
 # Picky V0.3 调试候选版
 
 应用源码 a09bde3，前序 160d56e 月份多选与 79a87a8 设置。交付 delivery/v03/Picky-0.3-debug.apk，SHA-256 5DAA6EB8BB2A02DF006327126D03D3C4C99CCDB4B063FD1F7F01AFF506FF5665。离线 testDebugUnitTest、assembleDebug、lintDebug 成功，23 项单测通过，lint 无问题。最终构建见 build-candidate.log，v2 验签和模拟器安装哈希见 signature.txt、installed.txt。基线重新覆盖安装 v02-b11 并核对 18F23AA4 开头的哈希。各阶段截图和未测项见 UI_REVIEW_CHECKLIST.md。

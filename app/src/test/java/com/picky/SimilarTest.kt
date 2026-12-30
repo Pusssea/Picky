@@ -1,0 +1,54 @@
+package com.picky
+
+import com.picky.domain.*
+import org.junit.Assert.*
+import org.junit.Test
+
+class SimilarTest {
+    private val photos = List(22) { Photo(it.toLong(), "test-$it", 202501) }
+    private fun sample(shade: Int, aspect: Float = 1f) =
+        Signature(IntArray(72) { (shade + it % 9 * 4) * 0x010101 }, aspect)
+
+    @Test fun pairsSimilarImagesButDoesNotFillGroupsWithUnrelatedPhotos() {
+        val groups = SimilarGroups()
+        groups.add(photos[0], sample(70))
+        groups.add(photos[1], sample(153))
+        groups.add(photos[2], sample(75))
+        groups.add(photos[3], sample(70, 2f))
+        assertEquals(listOf(listOf(photos[0], photos[2])), groups.result())
+    }
+
+    @Test fun boundedDisjointGroups() {
+        val groups = SimilarGroups()
+        photos.forEach { groups.add(it, sample(70)) }
+        assertEquals(listOf(9,9,4), groups.result().map { it.size })
+        assertEquals(photos, groups.result().flatten())
+    }
+
+    @Test fun winnerIsLastForUndoAndOnlyLosersAreQueued() {
+        val session = Session()
+        val group = photos.take(3)
+        session.matches.add(group)
+        val result = session.matchSteps(group, photos[1], Decision.KEEP, null)
+        assertEquals(listOf(Decision.REMOVE, Decision.REMOVE, Decision.KEEP), result.map { it.direction })
+        assertEquals(photos[1], result.last().photo)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun protectedStarCannotLose() {
+        val session = Session()
+        val group = photos.take(3)
+        session.matches.add(group)
+        session.mark(group[1], Decision.FAVORITE)
+        session.matchSteps(group, group[0], Decision.KEEP, null)
+    }
+
+    @Test fun hiddenPeersDoNotMakeAPhotoLoseByDefault() {
+        val session = Session()
+        session.clusters[photos.first().key] = 1
+        session.remaining.add(photos.first())
+        session.restoreGroups()
+        assertTrue(session.matches.isEmpty())
+        assertTrue(session.eligible(photos.first()))
+    }
+}

@@ -35,7 +35,10 @@ data class Deck(
     val done: Int,
     val total: Int,
     val trash: Int,
-    val stars: Int
+    val stars: Int,
+    val match: List<Photo>?,
+    val groupsDone: Int,
+    val groupsTotal: Int
 )
 
 private enum class Load { READY, FAILED }

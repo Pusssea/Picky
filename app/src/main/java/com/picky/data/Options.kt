@@ -3,6 +3,8 @@ package com.picky.data
 import androidx.datastore.preferences.core.*
 import com.picky.domain.*
 
+enum class PkTap(val label: String) { ASK("选择相册"), KEEP("直接保留"), STAR("临时收藏") }
+
 enum class Appearance(val label: String) { SYSTEM("跟随系统"), LIGHT("浅色"), DARK("深色") }
 
 data class Options(
@@ -12,12 +14,14 @@ data class Options(
     val pinned: Set<String>? = null,
     val colors: Map<String, Int> = emptyMap(),
     val undoEnabled: Boolean = false,
-    val particles: Int = 100
+    val particles: Int = 100,
+    val pkTap: PkTap = PkTap.ASK
 ) {
     fun visible(album: Album): List<Folder> = album.destinations
         .filter { pinned?.contains(it.id) ?: it.movable }.take(4)
 }
 
+private val tapMode = stringPreferencesKey("pk_tap")
 private val undo = booleanPreferencesKey("undo_enabled")
 private val intensity = intPreferencesKey("particle_percent")
 private val pins = stringSetPreferencesKey("folders")
@@ -35,10 +39,12 @@ fun Preferences.options() = Options(
         item.substringBefore(':').toIntOrNull()?.let { item.substringAfter(':') to it }
     }.toMap(),
     this[undo] ?: false,
-    (this[intensity] ?: 100).coerceIn(0, 150)
+    (this[intensity] ?: 100).coerceIn(0, 150),
+    PkTap.entries.find { it.name == this[tapMode] } ?: PkTap.ASK
 )
 
 fun MutablePreferences.save(options: Options) {
+    this[tapMode] = options.pkTap.name
     this[undo] = options.undoEnabled
     this[intensity] = options.particles
     options.pinned?.let { this[pins] = it }

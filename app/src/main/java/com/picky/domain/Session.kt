@@ -12,6 +12,46 @@ data class Mark(val photo: Photo, val kind: Decision)
 class Session {
     val remaining = ArrayDeque<Photo>()
     val history = ArrayDeque<Step>()
+    val clusters = mutableMapOf<String, Int>()
+    val pk get() = clusters.isNotEmpty()
+    val matches = ArrayDeque<List<Photo>>()
+    val completedGroups = mutableSetOf<Int>()
+
+    fun restoreGroups() {
+        if (!pk) return
+        val groups = remaining.groupBy { clusters.getValue(it.key) }
+        remaining.clear()
+        for (group in groups.values) {
+            // A permission change can leave just one visible card. Never decide it by default.
+            if (group.size in 2..9) {
+                matches.add(group)
+                remaining.addAll(group)
+            }
+        }
+        history.mapNotNullTo(completedGroups) { clusters[it.photo.key] }
+    }
+
+    fun lastSteps(): List<Step> {
+        val last = history.lastOrNull() ?: return emptyList()
+        val cluster = clusters[last.photo.key]
+        val steps = if (cluster == null) listOf(last) else
+            history.takeLastWhile { clusters[it.photo.key] == cluster }
+        if (cluster != null && (steps.size < 2 || last.direction == Decision.REMOVE ||
+            steps.size != clusters.values.count { it == cluster })) return emptyList()
+        // Explicit recovery or filing in review must win over old history.
+        return steps.takeIf { list -> list.all { (previous(it.photo) ?: Decision.KEEP) == it.mark } }.orEmpty()
+    }
+
+    fun matchSteps(group: List<Photo>, winner: Photo, decision: Decision, target: Folder?): List<Step> {
+        require(decision != Decision.REMOVE && group == matches.firstOrNull() && winner in group)
+        require(group.size in 2..9 && group.all(::eligible) && group.distinctBy { it.key }.size == group.size)
+        val transfer = target?.let {
+            require(decision == Decision.FAVORITE && it.accepts(winner.folder))
+            Transfer(requireNotNull(winner.folder).path, it.path)
+        }
+        return group.filterNot { it == winner }.map { Step(it, Decision.REMOVE, null) } +
+            Step(winner, decision, null, transfer)
+    }
     private val processed = hashSetOf<String>()
     fun eligible(photo: Photo) = photo.folder?.organized != true && photo.key !in processed
     fun pending(album: Album) = Album(album.photos.filter(::eligible))

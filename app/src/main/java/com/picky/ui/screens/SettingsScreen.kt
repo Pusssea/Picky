@@ -88,6 +88,19 @@ fun SettingsScreen(options: Options, change: (Options) -> Unit, album: Album?, b
                     colors = SwitchDefaults.colors(checkedTrackColor = s.ink, checkedThumbColor = s.paper))
             }
             HorizontalDivider()
+            Text("PK 点选后", style = s.type.titleMedium)
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                PkTap.entries.forEachIndexed { index, action ->
+                    SegmentedButton(selected = options.pkTap == action,
+                        onClick = { change(options.copy(pkTap = action)) },
+                        shape = SegmentedButtonDefaults.itemShape(index, PkTap.entries.size), icon = {},
+                        colors = SegmentedButtonDefaults.colors(activeContainerColor = s.ink,
+                            activeContentColor = s.paper, inactiveContentColor = s.ink)) {
+                        Text(action.label, style = s.type.labelMedium)
+                    }
+                }
+            }
+            HorizontalDivider()
             Text("底部点按操作", style = s.type.titleMedium)
             Column {
                 for ((action, label) in listOf(Decision.REMOVE to "待删除", Decision.FAVORITE to "临时收藏", Decision.KEEP to "保留")) {

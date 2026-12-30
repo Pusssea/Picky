@@ -103,6 +103,8 @@ fun SettingsScreen(options: Options, change: (Options) -> Unit, album: Album?, b
             }
             HorizontalDivider()
             if (album != null) AlbumPreferences(album, options, change)
+            HorizontalDivider()
+            MediaAccessSettings()
             Spacer(Modifier.height(s.gap))
         }
     }

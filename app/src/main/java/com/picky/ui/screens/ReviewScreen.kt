@@ -133,14 +133,16 @@ fun ReviewScreen(
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = 84.dp))
     }
     if (confirm) {
+        val managed = LocalContext.current.managesMedia()
         val batch = photos.take(BatchSize)
         AlertDialog(
             onDismissRequest = { confirm = false },
             title = { Text("将 ${batch.size} 张照片移入系统回收站？") },
-            text = { Text("照片将从图库移出。恢复期限由系统决定，取消后列表会保留这些照片。") },
+            text = { Text(if (managed) "确认后将直接移入系统回收站，系统可能不再提示。恢复期限由系统决定。"
+                else "照片将从图库移出。恢复期限由系统决定，取消后列表会保留这些照片。") },
             dismissButton = { TextButton(onClick = { confirm = false }) { Text("取消") } },
             confirmButton = {
-                TextButton(onClick = { confirm = false; trash(batch) }) { Text("继续确认") }
+                TextButton(onClick = { confirm = false; trash(batch) }) { Text(if (managed) "确认移入回收站" else "继续确认") }
             }
         )
     }

@@ -27,6 +27,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.picky.data.*
+import com.picky.domain.Album
 import com.picky.ui.components.*
 import com.picky.ui.screens.*
 import com.picky.ui.theme.*
@@ -130,7 +131,7 @@ private fun PickyApp(model: PickyModel) {
         AlertDialog(
             onDismissRequest = { replacement = null },
             title = { Text("开始新一轮整理？") },
-            text = { Text("上次进度和撤销历史将被替换。已标记的照片会保留在各自列表中。") },
+            text = { Text("将重新排列未处理的照片。已保留、待删除和已收藏的照片都会跳过。本轮撤回历史会清空。") },
             dismissButton = { TextButton({ replacement = null }) { Text("取消") } },
             confirmButton = { TextButton({ replacement = null; model.start(range) }) { Text("开始整理") } }
         )
@@ -175,8 +176,11 @@ private fun PickyApp(model: PickyModel) {
                 { model.undo(deck.previous?.first) })
         }
         else -> holder.SaveableStateProvider("months") {
-            MonthsScreen(album, model.access == Access.PARTIAL, request, openSettings, deck,
-                { model.navigate(true) }) {
+            val pending by produceState<Album?>(null, album, deck) { value = model.pending(album) }
+            val remaining = pending
+            if (remaining == null) CircularProgressIndicator()
+            else MonthsScreen(remaining, model.access == Access.PARTIAL, request, openSettings, deck,
+                model::show, { model.navigate(true) }) {
                 if (deck != null && deck.total > 0) replacement = it else model.start(it)
             }
         }

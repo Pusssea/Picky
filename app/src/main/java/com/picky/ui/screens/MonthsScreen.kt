@@ -36,16 +36,16 @@ private fun monthText(key: Int) = "${key / 100} 年 ${key % 100} 月"
 @Composable
 fun MonthsScreen(
     album: Album, partial: Boolean, request: () -> Unit,
-    settings: () -> Unit, resume: Deck?, continueSort: () -> Unit, start: (Set<Int>) -> Unit
+    settings: () -> Unit, resume: Deck?, queue: (Decision) -> Unit, continueSort: () -> Unit, start: (Set<Int>) -> Unit
 ) {
     val s = LocalStyle.current
     var selected by rememberSaveable { mutableStateOf<Int?>(null) }
     var selection by rememberSaveable { mutableStateOf(intArrayOf()) }
     val range = selection.toSet().intersect(album.months.keys)
     val count = album.count(range)
-    val year = selected?.takeIf { it in album.years } ?: album.years.last()
+    val year = selected?.takeIf { it in album.years } ?: album.years.lastOrNull() ?: 0
     val index = album.years.indexOf(year)
-    val all = range.size == album.months.size
+    val all = range.isNotEmpty() && range.size == album.months.size
     Column(Modifier.fillMaxSize().padding(horizontal = s.margin)) {
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             val thumb = ((maxHeight - 160.dp) / 4 - 40.dp - s.monthInset).coerceIn(60.dp, 150.dp)
@@ -57,6 +57,14 @@ fun MonthsScreen(
                     Tool(Icons.Outlined.Settings, "设置", onClick = settings)
                 }
                 HorizontalDivider(color = s.ink)
+                if (year == 0) {
+                    Column(Modifier.fillMaxWidth().padding(vertical = 64.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("没有待整理的照片", style = s.type.titleLarge)
+                        Text("已处理和自定义相册里的照片已跳过", color = s.muted,
+                            modifier = Modifier.padding(top = s.gap))
+                    }
+                } else {
                 FlowRow(Modifier.fillMaxWidth().heightIn(min = 68.dp),
                     horizontalArrangement = Arrangement.SpaceBetween) {
                     Row(Modifier.align(Alignment.CenterVertically), verticalAlignment = Alignment.CenterVertically) {
@@ -71,21 +79,32 @@ fun MonthsScreen(
                     Row(Modifier.align(Alignment.CenterVertically).heightIn(min = s.touchMin).toggleable(all, role = Role.Checkbox) {
                         selection = if (it) album.months.keys.toIntArray() else intArrayOf()
                     }, verticalAlignment = Alignment.CenterVertically) {
-                        Text("全部照片", color = if (all) s.accent else s.ink, style = s.type.bodyMedium)
+                        Text("全部待整理", color = if (all) s.accent else s.ink, style = s.type.bodyMedium)
                         Spacer(Modifier.width(6.dp))
                         Checkbox(all, onCheckedChange = null, modifier = Modifier.size(20.dp))
                     }
                 }
                 MonthGrid(year, thumb, album, range) { selection = it.toIntArray() }
+                }
             }
         }
         HorizontalDivider()
-        val continuing = range.isEmpty() && resume != null
-        if (range.isNotEmpty() || resume != null) {
+        val continuing = range.isEmpty() && resume != null && resume.done < resume.total
+        if (resume != null && (resume.trash > 0 || resume.stars > 0)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("待整理 ${album.photos.size} 张", Modifier.weight(1f), style = s.type.bodyMedium, color = s.muted)
+                for (kind in listOf(Decision.REMOVE, Decision.FAVORITE)) {
+                    TextButton({ queue(kind) }, colors = ButtonDefaults.textButtonColors(contentColor = s.ink)) {
+                        QueueCount(kind, if (kind == Decision.REMOVE) resume.trash else resume.stars)
+                    }
+                }
+            }
+        }
+        if (range.isNotEmpty() || continuing) {
             Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (range.isNotEmpty()) {
                     val label = when {
-                        all -> "全部照片"
+                        all -> "全部待整理"
                         range.size == 1 -> monthText(range.first())
                         else -> "已选 ${range.size} 个月"
                     }
@@ -97,7 +116,7 @@ fun MonthsScreen(
                 }
             }
         } else Spacer(Modifier.height(48.dp))
-        PrimaryAction(
+        if (year != 0 || continuing) PrimaryAction(
             if (continuing) "继续整理" else if (range.isEmpty()) "选择月份" else "开始整理",
             enabled = count > 0 || continuing
         ) {

@@ -113,6 +113,10 @@ class PickyModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { prefs.edit { it[resumeSort] = enter } }
     }
 
+    suspend fun pending(source: Album): Album = writes.withLock {
+        withContext(Dispatchers.Default) { session.pending(source) }
+    }
+
     fun start(range: Set<Int>) {
         if (starting) return
         starting = true
@@ -120,7 +124,7 @@ class PickyModel(app: Application) : AndroidViewModel(app) {
             try {
                 val source = album ?: return@operation
                 val fresh = withContext(Dispatchers.IO) {
-                    val order = source.shuffle(range)
+                    val order = source.photos.filter { it.month in range && session.eligible(it) }.shuffled()
                     if (order.isEmpty()) return@withContext null
                     db.start(order)
                     db.read(source)
@@ -311,8 +315,9 @@ class PickyModel(app: Application) : AndroidViewModel(app) {
 
     fun changeMark(photo: Photo, kind: Decision?) {
         operation {
-            withContext(Dispatchers.IO) { db.changeMark(photo, kind) }
-            session.mark(photo, kind)
+            val decision = kind ?: Decision.KEEP
+            withContext(Dispatchers.IO) { db.changeMark(photo, decision) }
+            session.mark(photo, decision)
             publish()
         }
     }

@@ -10,6 +10,21 @@ class SessionTest {
     private val b = Photo(2, "content://example/2", 202511, 14)
     private val round = Session().apply { remaining.addAll(listOf(a, b)) }
 
+    @Test fun processedSurvivesNewRoundsAndKeepsSourceAlbumsSeparate() {
+        val source = Folder("phone", "DCIM/Camera/")
+        val custom = Folder("phone", "Pictures/Travel/")
+        val photos = listOf(a,b,a.copy(uri = "travel", folder = custom), b.copy(uri = "camera", folder = source))
+        round.apply(Step(a, KEEP, null))
+        round.mark(b, FAVORITE)
+        assertEquals(listOf(photos.last()), round.pending(Album(photos)).photos)
+        round.rewind()
+        assertTrue(round.eligible(a))
+        round.mark(a, REMOVE)
+        assertFalse(round.eligible(a))
+        assertTrue(round.eligible(a.copy(generation = 123)))
+        assertEquals(listOf(b), round.queue(FAVORITE).toList())
+    }
+
     @Test fun undoRestoresOrderAndEarlierQueueMembership() {
         round.mark(a, FAVORITE)
         round.apply(Step(a, REMOVE, round.previous(a)))

@@ -12,12 +12,13 @@ val Context.preferences by preferencesDataStore("picky")
 val resumeSort = booleanPreferencesKey("resume_sort")
 
 /** Single writer owned by PickyModel. A swipe touches one ordered row and one queue row. */
-class Records(context: Context) : SQLiteOpenHelper(context, "picky.db", null, 4) {
+class Records(context: Context) : SQLiteOpenHelper(context, "picky.db", null, 5) {
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("CREATE TABLE deck (position INTEGER PRIMARY KEY, photo TEXT UNIQUE, direction TEXT, prior TEXT, decided INTEGER UNIQUE)")
         db.execSQL("CREATE TABLE marks (photo TEXT PRIMARY KEY, kind TEXT NOT NULL)")
         addTransfers(db)
         addReviewTransfers(db)
+        addProgress(db)
     }
 
     private fun addTransfers(db: SQLiteDatabase) {
@@ -30,6 +31,11 @@ class Records(context: Context) : SQLiteOpenHelper(context, "picky.db", null, 4)
         db.execSQL("ALTER TABLE transfers ADD COLUMN review INTEGER NOT NULL DEFAULT 0")
     }
 
+    private fun addProgress(db: SQLiteDatabase) {
+        // V4 retained keeps only in the latest deck. Existing queue edits take precedence.
+        db.execSQL("INSERT OR IGNORE INTO marks(photo,kind) SELECT photo,'KEEP' FROM deck WHERE direction IS NOT NULL")
+    }
+
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
         if (oldVersion < 2) {
             db.execSQL("ALTER TABLE deck ADD COLUMN decided INTEGER")
@@ -38,6 +44,7 @@ class Records(context: Context) : SQLiteOpenHelper(context, "picky.db", null, 4)
         }
         if (oldVersion < 3) addTransfers(db)
         if (oldVersion < 4) addReviewTransfers(db)
+        if (oldVersion < 5) addProgress(db)
     }
 
     fun start(photos: List<Photo>) = writableDatabase.transaction {
@@ -77,26 +84,28 @@ class Records(context: Context) : SQLiteOpenHelper(context, "picky.db", null, 4)
         val visible = album.photos.associateBy { it.key }
         recover(visible)
         val session = Session()
-        readableDatabase.rawQuery("SELECT photo, direction, prior, source, destination FROM deck ORDER BY decided, position", null).use {
-            while (it.moveToNext()) {
-                val photo = visible[it.getString(0)] ?: continue
-                if (it.isNull(1)) session.remaining.addLast(photo)
-                else session.history.addLast(Step(photo, Decision.valueOf(it.getString(1)),
-                    it.getString(2)?.let(Decision::valueOf),
-                    it.getString(3)?.let { source -> Transfer(source, it.getString(4)) }))
-            }
-        }
         readableDatabase.rawQuery("SELECT photo, kind FROM marks ORDER BY rowid", null).use {
             while (it.moveToNext()) {
                 val photo = visible[it.getString(0)] ?: continue
                 session.mark(photo, Decision.valueOf(it.getString(1)))
             }
         }
+        readableDatabase.rawQuery("SELECT photo, direction, prior, source, destination FROM deck ORDER BY decided, position", null).use {
+            while (it.moveToNext()) {
+                val photo = visible[it.getString(0)] ?: continue
+                if (it.isNull(1)) {
+                    if (session.eligible(photo)) session.remaining.addLast(photo)
+                }
+                else session.history.addLast(Step(photo, Decision.valueOf(it.getString(1)),
+                    it.getString(2)?.let(Decision::valueOf),
+                    it.getString(3)?.let { source -> Transfer(source, it.getString(4)) }))
+            }
+        }
         return session
     }
 
     private fun SQLiteDatabase.writeMark(key: String, kind: Decision?) {
-        if (kind == null || kind == Decision.KEEP)
+        if (kind == null)
             execSQL("DELETE FROM marks WHERE photo=?", arrayOf(key))
         else execSQL("INSERT OR REPLACE INTO marks VALUES (?,?)", arrayOf(key, kind.name))
     }
@@ -117,7 +126,7 @@ class Records(context: Context) : SQLiteOpenHelper(context, "picky.db", null, 4)
 
     // Filing an existing star must never advance or rewind the sorting deck.
     fun finishReview(photo: Photo, undo: Boolean) = writableDatabase.transaction {
-        writeMark(photo.key, if (undo) Decision.FAVORITE else null)
+        writeMark(photo.key, if (undo) Decision.FAVORITE else Decision.KEEP)
         execSQL("DELETE FROM transfers WHERE photo=?", arrayOf(photo.key))
     }
 

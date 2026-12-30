@@ -21,6 +21,10 @@ data class Folder(val volume: String, val path: String) {
         it.lowercase().filterNot { ch -> ch == ' ' || ch == '_' || ch == '-' } in automaticFolders
     }
 
+    // MediaStore has no user-created flag. Keep camera rolls and app inboxes eligible.
+    val organized = suggested && path.count { it == '/' } > 1 &&
+        path.lowercase() !in setOf("dcim/camera/", "pictures/camera/", "dcim/相机/", "pictures/相机/")
+
     fun accepts(source: Folder?) = source != null && source.movable && movable &&
         source.volume == volume && !source.path.equals(path, ignoreCase = true)
 }

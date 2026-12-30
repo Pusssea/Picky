@@ -1,3 +1,9 @@
+# Picky V0.4.2 调试候选版
+
+源码 2c1b9b3，前序 b900980。交付 delivery/v042/Picky-0.4.2-debug.apk，versionCode 7。SHA-256 ED3531E6B4D796203826FAA72427CF5FFA6139C92A70E2CE60E54571BA6293D1。APK v2 验签通过，模拟器安装哈希一致。离线 testDebugUnitTest、assembleDebug、lintDebug 成功，44 项单测通过，lint 无问题。见 build-modes.log、signature.txt、installed.txt、tests.csv 及 UI_REVIEW_CHECKLIST.md。
+
+最终版按用户确认将照片放大改为互斥的双指缩放、长按放大、关闭，默认双指。沿用 SQLite v6。DataStore 只存放大方式，照片预览与整理决定分离。系统相册存入沿用原图移动与系统授权流程，临时收藏仍为本机标记。真机多点触感、高刷新率和超高分辨率照片仍待验。
+
 # Picky V0.4.1 调试候选版
 
 源码 1bceeca，分批查找与整组决定 7d9ce8d。交付 delivery/v041/Picky-0.4.1-debug.apk，versionCode 6。SHA-256 95DEE2C6E3A8499526A68F51636BE615181FAD3452F1121FBD4C82B53479551C。APK v2 验签通过，模拟器安装哈希一致。离线 testDebugUnitTest、assembleDebug、lintDebug 成功，40 项单测通过，lint 无问题。见 build-final.log、signature.txt、installed.txt、tests.csv 和 UI_REVIEW_CHECKLIST.md。

@@ -1,5 +1,19 @@
 # Picky UI 审查清单
 
+## 0.4.2 实测记录
+
+证据相对 delivery/v042。隔离 Picky AVD 只读启动，Android 15 API 35 软件渲染，720×1520、280 dpi、字体 1.0，系统默认动画，长按 400ms，横屏 1520×720。16 张原测试图，Camera 中另放 9 份猫图和一张长截图，均为模拟器测试素材。快照预装 0.1，先覆盖安装 0.4.1（1bceeca）核对 baselineHash.txt 的 95DEE2C6 前缀，最终安装 2c1b9b3 核对 installed.txt。双指由独立测试包向本应用注入双指触控序列，仅用于此次模拟器检查。中间包的单开关方案已由下表的三个模式替代。
+
+|场景|实测结果与证据|
+|---|---|
+|基线与默认模式|oldPk → oldDuring → oldAfter 可复现单指长按松手误入收纳面板。oldSettings 对照 defaultSettings。最终 modesPk、defaultHold、defaultHoldEnd 不触发选中或放大。defaultPinch、defaultPinchEnd 及 PK-Zoom.mp4 约 1.5 至 3.8 秒、zoomFrames.jpg 展示双指放大和松手恢复，baseline.db、default.db 与 filmed.db 9 张均未决定，待删 4、收藏 2。|
+|关闭与长按|disabledMode、disabledHold、disabledPinch、disabledPinchEnd、persisted 验证关闭、重启保留。holdMode、held 和 heldEnd 验证按住后移出照片不分拣。reverse → reversed 左滑过线后反向回退，kept → undone 右滑待删 4 → 12 再整组撤回。wide → restored 旋转后组和计数不变。|
+|复核与系统相册|oldStars、oldStar、oldTrash、oldFolder 为基线。favHeld、favHeldEnd、selectHeldEnd 验证临时收藏缩略图与多选保持 0 张。binHeld、binDetail、binDetailEnd 验证待删缩略和单图恢复。afterReview.db 记录未变。folder、folderHeld、folderZoom、folderZoomEnd 验证系统相册。|
+|逐张长图|oldLong 对照 newLong。longHeld → longHeldEnd 放大并拖动后恢复整图。longPinch → longPinchEnd 双指缩放。longBefore.db 与 longAfter.db 均 45#118 待处理，进度 0/1。|
+|存入系统相册|fileSheet → moveConfirm 点击后系统确认修改单张测试图。moved.txt 仅 cat-6.png 从 DCIM/Camera 移到 Pictures/PickyTest，撤回后 returned.txt 和 final.txt 与 before.txt 相同。未发起系统回收操作。|
+
+审查单 1–20 布局、21–26 交互与安全按表检查。录屏仅核对动作顺序。未测真机触感、帧时间、超大原图、部分授权中断、极端字号、深色主题、读屏及各厂商系统相册的刷新延迟。没有新增图标色。
+
 ## 0.4.1 实测记录
 
 证据相对 delivery/v041。隔离只读启动 Picky AVD，Android 15 API 35，软件渲染，720×1520、280 dpi、字体 1.0，默认动画，横屏 1520×720。旧快照预装 0.1，先覆盖安装 0.4.0（8718368）并核对 baselineHash.txt 的 0C16DE41 前缀。最终安装 1bceeca，installed.txt 哈希与交付一致。仅使用模拟器测试图。

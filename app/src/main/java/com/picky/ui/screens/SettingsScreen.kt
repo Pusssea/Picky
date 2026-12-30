@@ -88,6 +88,17 @@ fun SettingsScreen(options: Options, change: (Options) -> Unit, album: Album?, b
                     colors = SwitchDefaults.colors(checkedTrackColor = s.ink, checkedThumbColor = s.paper))
             }
             HorizontalDivider()
+            Row(Modifier.fillMaxWidth().heightIn(min = 54.dp).toggleable(options.pinchZoom, role = Role.Switch) {
+                change(options.copy(pinchZoom = it))
+            }, verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f).padding(end = s.gap)) {
+                    Text("双指缩放", style = s.type.titleMedium)
+                    Text("长按照片可临时放大，松手还原", style = s.type.bodySmall, color = s.muted)
+                }
+                Switch(options.pinchZoom, onCheckedChange = null,
+                    colors = SwitchDefaults.colors(checkedTrackColor = s.ink, checkedThumbColor = s.paper))
+            }
+            HorizontalDivider()
             Text("PK 点选后", style = s.type.titleMedium)
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                 PkTap.entries.forEachIndexed { index, action ->

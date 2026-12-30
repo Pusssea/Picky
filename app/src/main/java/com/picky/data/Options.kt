@@ -16,12 +16,14 @@ data class Options(
     val undoEnabled: Boolean = false,
     val particles: Int = 100,
     val pkTap: PkTap = PkTap.ASK,
-    val pkTrashButton: Boolean = true
+    val pkTrashButton: Boolean = true,
+    val pinchZoom: Boolean = true
 ) {
     fun visible(album: Album): List<Folder> = album.destinations
         .filter { pinned?.contains(it.id) ?: it.movable }.take(4)
 }
 
+private val pinch = booleanPreferencesKey("pinch_zoom")
 private val pkTrash = booleanPreferencesKey("pk_trash_button")
 private val tapMode = stringPreferencesKey("pk_tap")
 private val undo = booleanPreferencesKey("undo_enabled")
@@ -43,10 +45,12 @@ fun Preferences.options() = Options(
     this[undo] ?: false,
     (this[intensity] ?: 100).coerceIn(0, 150),
     PkTap.entries.find { it.name == this[tapMode] } ?: PkTap.ASK,
-    this[pkTrash] ?: true
+    this[pkTrash] ?: true,
+    this[pinch] ?: true
 )
 
 fun MutablePreferences.save(options: Options) {
+    this[pinch] = options.pinchZoom
     this[pkTrash] = options.pkTrashButton
     this[tapMode] = options.pkTap.name
     this[undo] = options.undoEnabled

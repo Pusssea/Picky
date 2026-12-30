@@ -1,10 +1,25 @@
 package com.picky.domain
 
+// Match whole directory segments only. Never hide source photos or restrict undo.
+private val automaticFolders = setOf(
+    "qq", "qqimages", "qq图片", "qq空间", "mobileqq", "com.tencent.mobileqq",
+    "tencent", "wechat", "weixin", "微信", "com.tencent.mm", "qqzone",
+    "bilibili", "bilibili下载", "哔哩哔哩", "tv.danmaku.bili", "com.bilibili.app.in",
+    "douyin", "抖音", "xiaohongshu", "小红书", "weibo", "微博", "快手", "kuaishou",
+    "screenshots", "screenshot", "屏幕截图", "截屏", "屏幕录制", "screenrecordings",
+    "telegram", "telegramimages", "whatsapp", "whatsappimages", "instagram",
+    "download", "downloads", "bluetooth", "cache", ".thumbnails"
+)
+
 data class Folder(val volume: String, val path: String) {
     val id = "$volume:$path"
     val name = path.trimEnd('/').substringAfterLast('/')
     val movable = path.substringBefore('/').lowercase() in setOf("pictures", "dcim") &&
         path.endsWith('/') && path.split('/').none { it == ".." || it == "." }
+
+    val suggested = movable && path.split('/').none {
+        it.lowercase().filterNot { ch -> ch == ' ' || ch == '_' || ch == '-' } in automaticFolders
+    }
 
     fun accepts(source: Folder?) = source != null && source.movable && movable &&
         source.volume == volume && !source.path.equals(path, ignoreCase = true)

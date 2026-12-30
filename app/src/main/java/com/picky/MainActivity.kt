@@ -48,7 +48,7 @@ class MainActivity : ComponentActivity() {
                 enableEdgeToEdge(bars, bars)
                 onDispose { }
             }
-            PickyTheme(dark) {
+            PickyTheme(dark, model.options.particles) {
                 Surface(Modifier.fillMaxSize()) {
                     Box(Modifier.safeDrawingPadding(), contentAlignment = Alignment.Center) {
                         PickyApp(model)
@@ -157,7 +157,7 @@ private fun PickyApp(model: PickyModel) {
         album.photos.isEmpty() -> Notice("没有可访问的照片",
             if (model.access == Access.PARTIAL) "重新选择" else "刷新",
             if (model.access == Access.PARTIAL) request else model::refresh)
-        tab != null && deck != null -> ReviewScreen(tab, model.grid, deck,
+        tab != null && deck != null -> ReviewScreen(tab, model.grid, deck, model.options.undoEnabled,
             model::show, model::changeMark, trash)
         model.sorting && deck != null -> key(model.revision) {
             SortScreen(deck, back, model::show, model.options, openSettings, album,

@@ -66,7 +66,7 @@ private class Grain {
 }
 
 /** Fixed pool. Particles keep their birth edge even when the drag turns. */
-internal class DustPool {
+internal class DustPool(private val intensity: Float = 1f) {
     private val grains = Array(Spec.dustCount * 2) { Grain() }
     private var cursor = 0
     private var quota = 0f
@@ -91,15 +91,15 @@ internal class DustPool {
             quota = 0f
             emitting = direction
         }
-        if (direction == null || progress <= 0f) return
+        if (direction == null || progress <= 0f || intensity <= 0f) return
         val trail = direction.trail()
         // Reserve headroom for a single threshold accent without growing the pool.
         val target = if (direction == Decision.FAVORITE) 42 else 54
-        val desired = (Spec.dustMinCount + (target - Spec.dustMinCount) * progress).toInt()
+        val desired = ((Spec.dustMinCount + (target - Spec.dustMinCount) * progress) * intensity).toInt()
         // Accumulate births by elapsed time, never by the number of rendered frames.
         quota += desired * dt / trail.fillMs
         val base = min(quota.toInt(), (desired - active).coerceAtLeast(0))
-        val extra = if (accent && direction == Decision.FAVORITE && progress >= 1f) 5 else 0
+        val extra = if (accent && direction == Decision.FAVORITE && progress >= 1f) (5 * intensity).toInt() else 0
         val count = min(base + extra, (Spec.dustCount - active).coerceAtLeast(0))
         quota -= quota.toInt()
         repeat(count) {
@@ -159,7 +159,7 @@ internal class DustPool {
 @Composable
 fun EdgeDust(motion: CardMotion, reducedMotion: Boolean, modifier: Modifier) {
     val style = LocalStyle.current
-    val pool = remember { DustPool() }
+    val pool = remember(style.dust) { DustPool(style.dust.intensity) }
     val glow = remember { EdgeGlow() }
     val depth = with(LocalDensity.current) { style.dust.glowDepth.toPx() }
     val brushes = remember(style, depth) {

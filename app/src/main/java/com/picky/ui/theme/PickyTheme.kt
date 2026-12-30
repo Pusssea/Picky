@@ -51,6 +51,7 @@ class Editorial(
 
 @Immutable
 class Dust(
+    val intensity: Float = 1f,
     val minRadius: Float = 1.1f,
     val maxRadius: Float = 3.2f,
     val opacity: Float = .88f,
@@ -70,9 +71,10 @@ class PickyIcons(
 val LocalStyle = staticCompositionLocalOf { Editorial() }
 
 @Composable
-fun PickyTheme(dark: Boolean, content: @Composable () -> Unit) {
-    val style = remember(dark) {
-        if (!dark) Editorial() else Editorial(
+fun PickyTheme(dark: Boolean, particles: Int, content: @Composable () -> Unit) {
+    val style = remember(dark, particles) {
+        val dust = Dust(intensity = particles.coerceIn(0, 150) / 100f)
+        if (!dark) Editorial(dust = dust) else Editorial(dust = dust,
             paper = Color(0xFF111213), ink = Color(0xFFF5F3EE), muted = Color(0xFFBCBAB7),
             rule = Color(0xFF363738), selection = Color(0xFF603832), accent = Color(0xFFFF9586),
             removeIcon = Color(0xFFFF847E), starIcon = Color(0xFFFFCC63), saveIcon = Color(0xFF65D59B)

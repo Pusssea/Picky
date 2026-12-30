@@ -164,6 +164,7 @@ class PickyModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun undo(expected: Photo?) {
+        if (!options.undoEnabled) return
         operation {
             val step = session.history.lastOrNull() ?: return@operation
             if (step.photo.key != expected?.key) return@operation

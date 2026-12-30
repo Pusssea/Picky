@@ -40,11 +40,6 @@ private fun Options.tint(folder: Folder) =
         ?: Math.floorMod(folder.id.hashCode(), swatches.size)]
 
 @Composable
-private fun Dot(color: Color) {
-    Spacer(Modifier.size(10.dp).background(color, CircleShape))
-}
-
-@Composable
 fun AlbumPreferences(album: Album, options: Options, change: (Options) -> Unit) {
     val s = LocalStyle.current
     val visible = remember(options.pinned, album) { options.visible(album) }
@@ -53,17 +48,17 @@ fun AlbumPreferences(album: Album, options: Options, change: (Options) -> Unit) 
     Row(Modifier.fillMaxWidth().clickable { editing = true }.heightIn(min = 56.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("收藏夹相册", Modifier.weight(1f), style = s.type.titleMedium)
-        visible.forEach { Dot(options.tint(it)) }
+        Text("${visible.size} / 4", style = s.type.bodyMedium, color = s.muted)
         Text("管理", color = s.accent)
     }
     Text("上滑后对准相册可移动原图，居中松手仅临时收藏。", color = s.muted, style = s.type.bodyMedium)
     if (!editing) return
-    val folders = remember(album) { album.folders.keys.toList() }
+    val folders = remember(album) { album.destinations }
     Dialog(onDismissRequest = { editing = false }) {
         Surface(shape = s.corners, color = s.paper) {
             Column(Modifier.padding(16.dp)) {
                 Text("收藏夹相册", style = s.type.titleLarge)
-                Text("最多勾选 4 个，点圆点换色。仅支持在同一存储的 Pictures 和 DCIM 目录内移动。",
+                Text("最多勾选 4 个，点配色调整底色。仅支持在同一存储的 Pictures 和 DCIM 目录内移动。",
                     Modifier.padding(vertical = 10.dp), color = s.muted, style = s.type.bodySmall)
                 LazyColumn(Modifier.weight(1f, fill = false)) {
                     items(folders, key = { it.id }) { folder ->
@@ -81,9 +76,10 @@ fun AlbumPreferences(album: Album, options: Options, change: (Options) -> Unit) 
                                         maxLines = 2, overflow = TextOverflow.Ellipsis)
                                 }
                             }
-                            IconButton({ palette = folder.id }) {
-                                Box(Modifier.size(24.dp).background(options.tint(folder), CircleShape)
-                                    .semantics { contentDescription = "${folder.name}颜色" })
+                            TextButton({ palette = folder.id }) {
+                                Text("配色", color = s.ink, style = s.type.labelMedium,
+                                    modifier = Modifier.background(options.tint(folder).copy(alpha = .16f), s.corners)
+                                        .padding(horizontal = 8.dp, vertical = 4.dp))
                             }
                         }
                     }
@@ -129,7 +125,6 @@ fun AlbumShortcuts(folders: List<Folder>, options: Options, album: Album, enable
                 contentAlignment = Alignment.Center) {
                 Row(Modifier.background(tint.copy(alpha = .14f), s.corners).padding(horizontal = 10.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Dot(tint)
                     Text(folder.name, Modifier.widthIn(max = 112.dp), maxLines = 1,
                         overflow = TextOverflow.Ellipsis, style = s.type.labelMedium)
                     Text(album.folders.getValue(folder).size.toString(), style = s.type.labelMedium)
@@ -163,7 +158,7 @@ fun AlbumTargets(targets: Targets, options: Options, active: Folder?, ready: Boo
                     Box(Modifier.height(22.dp), contentAlignment = Alignment.Center) {
                         if (chosen) Icon(s.icons.keep, "已选", Modifier.size(20.dp))
                         else if (folder == null) Icon(s.icons.favorite, null, Modifier.size(20.dp), tint = s.starIcon)
-                        else Dot(tint)
+                        else Spacer(Modifier.width(18.dp).height(2.dp).background(tint))
                     }
                     Text(folder?.name ?: "临时收藏", style = s.type.labelMedium,
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -179,7 +174,7 @@ fun AlbumTargets(targets: Targets, options: Options, active: Folder?, ready: Boo
 }
 
 @Composable
-fun FolderScreen(folder: Folder, photos: List<Photo>, options: Options, close: () -> Unit) {
+fun FolderScreen(folder: Folder, photos: List<Photo>, close: () -> Unit) {
     val s = LocalStyle.current
     var key by rememberSaveable(folder.id) { mutableStateOf<String?>(null) }
     val preview = photos.find { it.key == key }
@@ -189,7 +184,6 @@ fun FolderScreen(folder: Folder, photos: List<Photo>, options: Options, close: (
         Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(horizontal = s.gap),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Tool(s.icons.back, "返回", onClick = back)
-            Dot(options.tint(folder))
             Text(folder.name, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis, style = s.type.titleLarge)
             Text("${photos.size} 张", color = s.muted)
         }

@@ -54,7 +54,7 @@ fun rememberTrashRequest(confirmed: (List<String>) -> Unit): (List<Photo>) -> Un
 
 @Composable
 fun ReviewScreen(
-    kind: Decision, photos: List<Photo>, deck: Deck,
+    kind: Decision, photos: List<Photo>, deck: Deck, undoEnabled: Boolean,
     show: (Decision?) -> Unit, change: (Photo, Decision?) -> Unit, trash: (List<Photo>) -> Unit
 ) {
     val s = LocalStyle.current
@@ -118,7 +118,7 @@ fun ReviewScreen(
                             change(preview, null)
                             scope.launch {
                                 snackbar.currentSnackbarData?.dismiss()
-                                if (snackbar.showSnackbar("已移出", "撤销", duration = SnackbarDuration.Short)
+                                if (snackbar.showSnackbar("已移出", if (undoEnabled) "撤回" else null, duration = SnackbarDuration.Short)
                                     == SnackbarResult.ActionPerformed) change(preview, kind)
                             }
                         }

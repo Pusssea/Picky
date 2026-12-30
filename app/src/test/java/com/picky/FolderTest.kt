@@ -10,6 +10,17 @@ class FolderTest {
     private val other = Folder("phone", "DCIM/Work/")
     private val folders = (1..4).map { Folder("phone", "Pictures/Trip$it/") }
 
+    @Test fun appFoldersStayReadableButAreNotSuggested() {
+        for (path in listOf("Pictures/QQ/", "Pictures/BiLiBiLi/", "DCIM/Screen_shots/",
+            "Pictures/tencent/MobileQQ/photos/", "Pictures/Weixin/")) {
+            val generated = Folder("phone", path)
+            assertFalse(generated.suggested)
+            assertTrue(source.accepts(generated))
+        }
+        assertTrue(Folder("phone", "Pictures/QQ旅行/").suggested)
+        assertTrue(Folder("phone", "DCIM/Camera/").suggested)
+    }
+
     @Test fun idsDisambiguateNamesAndRejectUnsafePaths() {
         assertNotEquals(source.id, other.id)
         assertTrue(other.accepts(source))

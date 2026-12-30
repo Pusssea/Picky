@@ -7,6 +7,16 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class EdgeGlowTest {
+    @Test fun densityControlsBirthsAndZeroAlsoSuppressesAccent() {
+        val counts = listOf(0f, .5f, 1f, 1.5f).map {
+            val pool = DustPool(it)
+            pool.frame(80f, FAVORITE, 1f, true)
+            pool.liveCount(FAVORITE)
+        }
+        assertEquals(0, counts.first())
+        assertTrue(counts.zipWithNext().all { (a, b) -> b > a })
+    }
+
     @Test fun onlyTheApproachingEdgeLightsUp() {
         val glow = EdgeGlow()
         glow.frame(16f, REMOVE, .7f)

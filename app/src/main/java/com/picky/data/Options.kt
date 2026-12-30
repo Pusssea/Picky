@@ -10,12 +10,16 @@ data class Options(
     val strength: Int = 100,
     val buttons: Set<Decision> = Decision.entries.toSet(),
     val pinned: Set<String>? = null,
-    val colors: Map<String, Int> = emptyMap()
+    val colors: Map<String, Int> = emptyMap(),
+    val undoEnabled: Boolean = false,
+    val particles: Int = 100
 ) {
-    fun visible(album: Album): List<Folder> = album.folders.keys
+    fun visible(album: Album): List<Folder> = album.destinations
         .filter { pinned?.contains(it.id) ?: it.movable }.take(4)
 }
 
+private val undo = booleanPreferencesKey("undo_enabled")
+private val intensity = intPreferencesKey("particle_percent")
 private val pins = stringSetPreferencesKey("folders")
 private val palette = stringSetPreferencesKey("folder_colors")
 private val mode = stringPreferencesKey("appearance")
@@ -29,10 +33,14 @@ fun Preferences.options() = Options(
     this[pins],
     this[palette].orEmpty().mapNotNull { item ->
         item.substringBefore(':').toIntOrNull()?.let { item.substringAfter(':') to it }
-    }.toMap()
+    }.toMap(),
+    this[undo] ?: false,
+    (this[intensity] ?: 100).coerceIn(0, 150)
 )
 
 fun MutablePreferences.save(options: Options) {
+    this[undo] = options.undoEnabled
+    this[intensity] = options.particles
     options.pinned?.let { this[pins] = it }
     this[palette] = options.colors.mapTo(mutableSetOf()) { "${it.value}:${it.key}" }
     this[mode] = options.appearance.name

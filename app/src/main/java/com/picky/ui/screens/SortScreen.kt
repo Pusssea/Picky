@@ -49,7 +49,7 @@ fun SortScreen(
     val s = LocalStyle.current
     val top = deck.upcoming.firstOrNull()
     val next = deck.upcoming.getOrNull(1)
-    val last = deck.previous
+    val last = deck.previous.takeIf { options.undoEnabled }
     val view = LocalView.current
     val reducedMotion = rememberReducedMotion()
     val scope = key(top?.key, next?.key, last?.first?.key) { rememberCoroutineScope() }
@@ -66,7 +66,7 @@ fun SortScreen(
     var viewing by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
     val folder = folders.find { it.id == viewing }
     if (folder != null) {
-        FolderScreen(folder, album.folders.getValue(folder), options) { viewing = null }
+        FolderScreen(folder, album.folders.getValue(folder)) { viewing = null }
         return
     }
     Box(Modifier.fillMaxSize()) {
@@ -79,7 +79,7 @@ fun SortScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Tool(s.icons.back, "返回", onClick = back)
-                Tool(Icons.Outlined.Settings, "设置", !motion.busy, onClick = settings)
+                if (options.undoEnabled) Tool(Icons.Outlined.Settings, "设置", !motion.busy, onClick = settings)
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text("${deck.done}   /   ${deck.total}", style = s.type.titleMedium)
                     Spacer(Modifier.height(5.dp))
@@ -88,11 +88,12 @@ fun SortScreen(
                             .background(s.accent))
                     }
                 }
-                Spacer(Modifier.width(s.touchMin))
-                Tool(s.icons.undo, "撤销", last != null && !motion.busy &&
-                    states[last.first.key] != null) {
-                    last?.let { motion.undo(it.second, undo) }
-                }
+                if (options.undoEnabled) {
+                    Spacer(Modifier.width(s.touchMin))
+                    Tool(s.icons.undo, "撤回", last != null && !motion.busy && states[last.first.key] != null) {
+                        last?.let { motion.undo(it.second, undo) }
+                    }
+                } else Tool(Icons.Outlined.Settings, "设置", !motion.busy, onClick = settings)
             }
 
             Box(Modifier.weight(1f).fillMaxWidth().clip(androidx.compose.ui.graphics.RectangleShape)

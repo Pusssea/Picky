@@ -70,6 +70,24 @@ fun SettingsScreen(options: Options, change: (Options) -> Unit, album: Album?, b
             }
             Text("${value.roundToInt()}%  ·  数值越大，需要拖得越远", color = s.muted, style = s.type.bodyMedium)
             HorizontalDivider()
+            var density by remember(options.particles) { mutableFloatStateOf(options.particles.toFloat()) }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("粒子浓度", Modifier.weight(1f), style = s.type.titleMedium)
+                Text(if (density.roundToInt() == 0) "关闭" else "${density.roundToInt()}%", color = s.muted)
+            }
+            Slider(density, { density = it }, valueRange = 0f..150f, steps = 14,
+                colors = SliderDefaults.colors(inactiveTrackColor = s.rule, activeTickColor = s.accent,
+                    inactiveTickColor = s.rule),
+                onValueChangeFinished = { change(options.copy(particles = density.roundToInt())) })
+            HorizontalDivider()
+            Row(Modifier.fillMaxWidth().heightIn(min = 54.dp).toggleable(options.undoEnabled, role = Role.Switch) {
+                change(options.copy(undoEnabled = it))
+            }, verticalAlignment = Alignment.CenterVertically) {
+                Text("添加撤回功能", Modifier.weight(1f), style = s.type.titleMedium)
+                Switch(options.undoEnabled, onCheckedChange = null,
+                    colors = SwitchDefaults.colors(checkedTrackColor = s.ink, checkedThumbColor = s.paper))
+            }
+            HorizontalDivider()
             Text("底部点按操作", style = s.type.titleMedium)
             Column {
                 for ((action, label) in listOf(Decision.REMOVE to "待删除", Decision.FAVORITE to "临时收藏", Decision.KEEP to "保留")) {

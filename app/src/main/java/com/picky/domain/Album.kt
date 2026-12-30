@@ -8,6 +8,7 @@ fun Set<Int>.toggleMonth(month: Int): Set<Int> =
 class Album(val photos: List<Photo>) {
     val folders = photos.filter { it.folder != null }.groupBy { it.folder!! }
         .toSortedMap(compareBy({ it.name.lowercase() }, { it.id }))
+    val destinations = folders.keys.filter { it.suggested }
     val months = photos.groupBy { it.month }
     val years = months.keys.map { it / 100 }.distinct().sorted()
     fun count(range: Set<Int>) =

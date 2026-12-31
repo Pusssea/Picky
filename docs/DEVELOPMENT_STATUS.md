@@ -1,3 +1,12 @@
+# Picky 0.4.3 全部照片入口更新
+
+Android 模式与迁移 88bd6fd，按压反馈和设置 990e021，鸿蒙 b3f93dd。保留原 0.4.3 版本号。交付目录 delivery/v043-modes，之前的交付目录保留。详细设备、照片身份和未测项见 UI_REVIEW_CHECKLIST.md。
+
+- Picky-0.4.3-debug.apk，versionCode 8，SHA-256 F228872AE7D27C98D9827B9B2FCCCAD5AD68C62F5A9270759B236DCC5C2AEAE3。离线 testDebugUnitTest、assembleDebug、lintDebug 通过，49 项测试通过，lint 无问题。v2 验签和只读模拟器覆盖安装哈希一致。见 android-final.log、tests.csv、signature.txt、installed.txt 与 directUpgrade.txt。
+- Picky-HarmonyOS-0.4.3-unsigned.hap，SHA-256 A887B5BC92E86769A0710C85E0EAB15B69CA621598BEA20E6B53514055A5BD5B。assembleHap 和压缩包完整性检查通过，保留 39 处 SDK 异常处理警告，16 项 Node 测试通过。见 hap-final.txt 和 native-final.txt。无签名，HDC 未连接，真机待验。
+
+Android 数据库升级到 v7，全部、选月和 PK 分表保存排列，三种模式共用长期分类。只读访问收缩时保留不可见记录。鸿蒙长期保存分类，默认排列和撤回只在当前进程内保留。两端冷启动默认从全部可访问的待整理照片开始。未改系统回收和文件授权逻辑。仅对隔离素材执行了本地分类和应用内取消，没有发起系统回收。
+
 # Picky 0.4.3 双端调试工程
 
 Android 源码继续使用 4531f87，APK 与 v043 基线一致。鸿蒙数据层 e387d45，ArkUI 和图库流程 682d3b0，包名 com.picky.gallery。见 [鸿蒙工程与验收步骤](../harmony/README.md)。新工程内不包含调试签名、设备标识或私钥。

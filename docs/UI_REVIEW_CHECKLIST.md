@@ -1,5 +1,20 @@
 # Picky UI 审查清单
 
+## 0.4.3 全部照片入口与设置
+
+证据相对 delivery/v043-modes。隔离 Picky AVD，只读启动，API 35，SwiftShader，720×1520、280 dpi，字体 1.0、默认动画、竖屏。16 张内置测试图，另从其中复制长图、咖啡和猫至 DCIM/Camera。旧包 4531f87，baselineHash.txt 核对 2E0AAA27。中间包 stageHash.txt 为 6F735ACB、newHome.txt 为 270D47E3。新增一份猫图用于 PK 后，共 20 张。最终 Android 源码 990e021，installed.txt 核对 F228872A。db-check.txt 按 position 记录各轮照片身份和方向，实际可见项还会过滤共享分类。
+
+| 场景 | 观察与结论 |
+|---|---|
+| 旧版恢复与月份 | before、oldMonths、oldSettings、oldMore、oldSort 对照 stageHome、stageMonths、newHome 和 newSettings。旧轮 0/3，待删 4 和收藏 2。old.db → stage.db 从 v6 迁移 v7，选月排列保留，默认入口从猫图直接开始。中间包 kept → monthLeft → undo，保留猫图后月份仅剩 2 张，撤回恢复 3 张。 |
+| 旧 PK 直接升级 | 重启只读 AVD，使用相同的 20 张素材。oldPkHash.txt、directUpgrade.txt 核对旧版与最终 APK。beforePkMonths → pkV6 → upgradeHome → pkV7，冷启动显示 0/4，从其他模式返回 PK 仍为同一组。pk-migration.txt 对比升级前后 PK 成员、顺序、分类和 6 条旧队列记录一致。 |
+| 设置与菜单 | finalSettings、finalPress、finalSingle、finalPkRules 和 finalMenu、finalPlaceholder。逐张行按住显示底色，抬起进入子页。模式四点后菜单不变，模式三在中间包 disabled 复核。finalMonths → finalSelected → finalMonthRound → finalReturn，选 12 月后展示长图，返回两次回到默认猫图。手势与图库子页在中间包 gestures、library 核查。 |
+| 窄屏大字 | 560×1170，字体 2.0。large、largeSettings 曾出现计数挤成三行和单选段不等高。独立进度行和纵向单选修复后，finalLarge、finalLargeSettings、finalLargeScroll 可读且能到达图库联动。中间包 wide、normal 为长图横竖屏检查。 |
+| 反向、松手、进程恢复 | finalDrag → finalThreshold → finalReverse → finalSettled，右拖过线后反向退回，猫 1000000038#88 保持 0/4。finalKept 右滑一次到咖啡 1000000037#84，1/4。点星到长图 1000000036#82，finalLong 与强停后的 finalRestart 均为 2/4，星标 3。finalUndoStar → finalUndoKeep，回到猫和 0/4、星标 2。 |
+| PK、取消与跨模式跳过 | finalPK → finalWinner，右滑保留 1000000039#98，另一张猫入待删。finalAfterPk 跳过两张猫。finalQueue → finalConfirm → finalCancel 应用内返回，仍待删 5、星标 2，未提交系统回收。finalTwo → finalMonthKeep → finalOne → finalComplete，选月保留长图后默认只剩咖啡，完成时仍能进入其他模式。finalPkUndo → finalRestored，整组恢复，保留的长图和咖啡未重现。 |
+
+审查单 1–18 通过上述屏幕核查，涉及原有照片和月份布局的项目沿用原样式。19–23、25–26 限表列情形通过。24 主题变化、深色、部分授权、物理空库、大图库、读屏、减动效、高刷、帧时间和真机触感待验。未改变方向图标或粒子色，未重测对比度。未操作用户设备或真实照片。鸿蒙 HDC 无目标，b3f93dd 只验证 HAP 构建和 16 项本地测试。鸿蒙画面、系统菜单、滑动、反馈、权限及图库真机联动待验。签名后从授权页进入全部照片，依次复测表中的模式、设置和撤回路径。
+
 ## 0.4.3 原生鸿蒙首版
 
 新平台无已安装的旧版 HAP。Android 参考使用 delivery/v043 的 newHome、long、newSettings、newQueue、newAsk 和 newFiling。以下文件相对 delivery/harmony。SDK Previewer 使用 720×1520、280 dpi、浅色、竖屏。通过本地帧通道取出 JPEG，命令管道未连接 IDE，未注入手势。无真机截图。测试工程与正式构建分离，使用 Android 模拟器长图截图作为静态样图，出现的内层操作盘属于样图。正式 HAP 中不包含测试资源。

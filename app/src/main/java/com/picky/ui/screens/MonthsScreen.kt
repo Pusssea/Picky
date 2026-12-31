@@ -36,7 +36,7 @@ private fun monthText(key: Int) = "${key / 100} 年 ${key % 100} 月"
 @Composable
 fun MonthsScreen(
     album: Album, partial: Boolean, request: () -> Unit,
-    settings: () -> Unit, resume: Deck?, queue: (Decision) -> Unit, continueSort: () -> Unit, start: (Set<Int>, Boolean) -> Unit
+    back: () -> Unit, settings: () -> Unit, resume: Deck?, queue: (Decision) -> Unit, continueSort: () -> Unit, start: (Set<Int>) -> Unit
 ) {
     val s = LocalStyle.current
     var selected by rememberSaveable { mutableStateOf<Int?>(null) }
@@ -48,10 +48,11 @@ fun MonthsScreen(
     val all = range.isNotEmpty() && range.size == album.months.size
     Column(Modifier.fillMaxSize().padding(horizontal = s.margin)) {
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-            val thumb = ((maxHeight - 216.dp) / 4 - 40.dp - s.monthInset).coerceIn(60.dp, 150.dp)
+            val thumb = ((maxHeight - 152.dp) / 4 - 40.dp - s.monthInset).coerceIn(60.dp, 150.dp)
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 Row(Modifier.fillMaxWidth().heightIn(min = 80.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Wordmark()
+                    Tool(s.icons.back, "返回全部照片", onClick = back)
+                    Text("按月选择", style = s.type.titleLarge)
                     Spacer(Modifier.weight(1f))
                     if (partial) TextButton(onClick = request) { Text("管理授权") }
                     Tool(Icons.Outlined.Settings, "设置", onClick = settings)
@@ -60,18 +61,6 @@ fun MonthsScreen(
                 if (album.folders.keys.any { it.readOnlyShare }) {
                     Text("共享目录中的原图只读。移动或删除请到手机自带图库操作。",
                         Modifier.padding(top = s.gap), style = s.type.bodySmall, color = s.muted)
-                }
-                if (year != 0) {
-                    OutlinedButton(onClick = { start(emptySet(), true) },
-                        modifier = Modifier.fillMaxWidth().padding(top = s.gap).heightIn(min = s.touchMin),
-                        shape = s.corners, colors = ButtonDefaults.outlinedButtonColors(contentColor = s.ink)) {
-                        val pending = (resume?.groupsTotal ?: 0) - (resume?.groupsDone ?: 0)
-                        Text(if (pending > 0) "继续相似照片 PK" else "相似照片 PK", style = s.type.titleMedium)
-                        Spacer(Modifier.weight(1f))
-                        if (pending > 0) Text("剩 $pending 组", Modifier.padding(end = s.gap),
-                            color = s.muted, style = s.type.bodyMedium)
-                        Box(Modifier.graphicsLayer { rotationZ = 180f }) { Icon(s.icons.back, null) }
-                    }
                 }
                 if (year == 0) {
                     Column(Modifier.fillMaxWidth().padding(vertical = 64.dp),
@@ -141,7 +130,7 @@ fun MonthsScreen(
             },
             enabled = count > 0 || continuing
         ) {
-            if (range.isNotEmpty()) start(range, false) else continueSort()
+            if (range.isNotEmpty()) start(range) else continueSort()
         }
         Spacer(Modifier.height(s.gap))
     }

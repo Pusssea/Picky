@@ -40,7 +40,8 @@ class PickyModel(app: Application) : AndroidViewModel(app) {
     private val writes = Mutex()
     private var scan: Job? = null
     private var session = Session()
-    private var restored = false
+    var mode by mutableStateOf(Round.ALL)
+        private set
     var moveRequest by mutableStateOf<MoveRequest?>(null)
         private set
     var filed by mutableStateOf<List<Step>>(emptyList())
@@ -58,16 +59,15 @@ class PickyModel(app: Application) : AndroidViewModel(app) {
         private set
     var failure by mutableStateOf(false)
         private set
-    var sorting by mutableStateOf(false)
+    var choosingMonths by mutableStateOf(false)
         private set
     var deck by mutableStateOf<Deck?>(null)
         private set
     private var analysis: Job? = null
     var scanProgress by mutableStateOf<Pair<Int, Int>?>(null)
         private set
-    fun cancelScan() {
+    private fun cancelScan() {
         analysis?.cancel()
-        starting = false
         scanProgress = null
     }
 
@@ -106,39 +106,45 @@ class PickyModel(app: Application) : AndroidViewModel(app) {
             failure = false
             val (photos, round) = withContext(Dispatchers.IO) {
                 val photos = media.scan()
-                photos to db.read(photos)
+                photos to db.read(photos, mode)
             }
-            if (!restored) {
-                sorting = prefs.data.first()[resumeSort] == true
-                restored = true
-            }
-            val searching = starting && scanProgress != null
-            if (scanProgress != null) cancelScan()
+            cancelScan()
             session = round
             album = photos
             publish()
-            if (searching || (sorting && session.pk)) startPk()
+            if (mode == Round.PK && !starting) startPk()
         }
     }
 
-    fun navigate(enter: Boolean) {
-        if (!enter && scanProgress != null) cancelScan()
-        sorting = enter
-        tab = null
-        grid = emptyList()
-        viewModelScope.launch { prefs.edit { it[resumeSort] = enter } }
+    fun open(target: Round) {
+        if (starting || moveRequest != null || checkingTrash) return
+        cancelScan()
+        starting = true
+        operation {
+            try {
+                val source = album ?: return@operation
+                session = withContext(Dispatchers.IO) { db.read(source, target) }
+                mode = target
+                choosingMonths = target == Round.MONTH
+                show(null)
+                publish()
+                if (target == Round.PK) startPk()
+            } finally {
+                starting = false
+            }
+        }
+    }
+
+    fun resumeMonths() {
+        if (mode == Round.MONTH) choosingMonths = false
     }
 
     suspend fun pending(source: Album): Album = writes.withLock {
         withContext(Dispatchers.Default) { session.pending(source) }
     }
 
-    fun start(range: Set<Int>, pk: Boolean = false) {
-        if (starting) return
-        if (pk) {
-            startPk()
-            return
-        }
+    fun start(range: Set<Int>) {
+        if (starting || mode != Round.MONTH || !choosingMonths) return
         starting = true
         operation {
             try {
@@ -147,7 +153,7 @@ class PickyModel(app: Application) : AndroidViewModel(app) {
                     val candidates = source.photos.filter { it.month in range && session.eligible(it) }
                     if (candidates.isEmpty()) return@withContext null
                     db.start(candidates.shuffled())
-                    db.read(source)
+                    db.read(source, mode)
                 }
                 if (fresh == null) {
                     feedback = "这些照片已经处理过了"
@@ -155,7 +161,7 @@ class PickyModel(app: Application) : AndroidViewModel(app) {
                 }
                 session = fresh
                 publish()
-                navigate(true)
+                resumeMonths()
             } finally {
                 starting = false
             }
@@ -164,9 +170,6 @@ class PickyModel(app: Application) : AndroidViewModel(app) {
 
     private fun startPk() {
         if (analysis?.isActive == true || album == null) return
-        // Resume published groups immediately, including after a cold start.
-        if (session.matches.isNotEmpty() && !sorting) navigate(true)
-        starting = !sorting
         scanProgress = 0 to 0
         analysis = viewModelScope.launch {
             val worker = coroutineContext.job
@@ -192,25 +195,17 @@ class PickyModel(app: Application) : AndroidViewModel(app) {
                                     withContext(Dispatchers.IO) { db.appendGroups(ready, firstId) }
                                     session.appendGroups(ready)
                                     publish()
-                                    if (worker.isActive && starting) {
-                                        starting = false
-                                        navigate(true)
-                                    }
                                 }
                             }
                         }
                     }
                 }
-                if (starting) feedback = "没有找到相似照片，可使用逐张整理"
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
                 feedback = "查找中断，请重新进入 PK"
             } finally {
-                if (worker.isActive) {
-                    starting = false
-                    scanProgress = null
-                }
+                if (worker.isActive) scanProgress = null
             }
         }
     }
@@ -221,18 +216,16 @@ class PickyModel(app: Application) : AndroidViewModel(app) {
         val trash = session.queue(Decision.REMOVE).size
         val stars = session.queue(Decision.FAVORITE).size
         val previous = session.lastSteps().lastOrNull()?.let { it.photo to it.direction }
-        val match = if (session.pk) session.matches.firstOrNull().orEmpty() else null
+        val match = if (mode == Round.PK) session.matches.firstOrNull().orEmpty() else null
         val upcoming = if (match == null) session.remaining.take(3) else session.matches.getOrNull(1).orEmpty().take(2)
-        deck = if (total == 0 && trash + stars == 0) null else
-            Deck(upcoming, previous, pos, total, trash, stars, match, session.completedGroups.size,
+        deck = Deck(upcoming, previous, pos, total, trash, stars, match, session.completedGroups.size,
                 session.matches.size + session.completedGroups.size)
-        if (deck == null && tab == null) navigate(false)
         tab?.let { grid = session.queue(it).toList().asReversed() }
     }
 
     fun decide(photo: Photo?, decision: Decision, target: Folder?) {
         operation {
-            if (session.pk || photo == null || !session.eligible(photo) || session.remaining.firstOrNull()?.key != photo.key) return@operation
+            if (mode == Round.PK || choosingMonths || photo == null || !session.eligible(photo) || session.remaining.firstOrNull()?.key != photo.key) return@operation
             if (decision == Decision.FAVORITE && target != null) {
                 val source = photo.folder
                 if (!target.accepts(source) || album?.folders?.containsKey(target) != true) {
@@ -245,7 +238,7 @@ class PickyModel(app: Application) : AndroidViewModel(app) {
                 return@operation
             }
             val step = Step(photo, decision, session.previous(photo))
-            withContext(Dispatchers.IO) { db.decide(step) }
+            withContext(Dispatchers.IO) { db.decide(mode, step) }
             session.apply(step)
             publish()
         }
@@ -254,7 +247,7 @@ class PickyModel(app: Application) : AndroidViewModel(app) {
     fun pick(group: List<Photo>, winner: Photo, decision: Decision, target: Folder?) {
         operation {
             val library = album ?: return@operation
-            if (moveRequest != null || !sorting || group != session.matches.firstOrNull() ||
+            if (moveRequest != null || mode != Round.PK || group != session.matches.firstOrNull() ||
                 winner !in group || group.any { !session.eligible(it) } ||
                 (target != null && (target !in library.destinations || !target.accepts(winner.folder)))) {
                 revision++
@@ -272,8 +265,8 @@ class PickyModel(app: Application) : AndroidViewModel(app) {
             moveRequest = MoveRequest(listOf(winner), undo, peers = peers)
             return
         }
-        withContext(Dispatchers.IO) { db.resolve(winner, peers, undo) }
-        if (undo) session = withContext(Dispatchers.IO) { db.read(library) }
+        withContext(Dispatchers.IO) { db.resolve(mode, winner, peers, undo) }
+        if (undo) session = withContext(Dispatchers.IO) { db.read(library, mode) }
         else session.applyMatch(steps)
         publish()
     }
@@ -292,7 +285,7 @@ class PickyModel(app: Application) : AndroidViewModel(app) {
                 moveRequest = MoveRequest(step, true)
                 return@operation
             }
-            withContext(Dispatchers.IO) { db.rewind(step) }
+            withContext(Dispatchers.IO) { db.rewind(mode, step) }
             session.rewind()
             publish()
         }
@@ -345,7 +338,7 @@ class PickyModel(app: Application) : AndroidViewModel(app) {
                 ensureActive()
                 val path = requireNotNull(step.transfer)
                 try {
-                    db.prepare(step, request.undo, review = true)
+                    db.prepare(step, request.undo, mode, review = true)
                     media.move(step.photo, if (request.undo) path.reverse() else path)
                     db.finishReview(step.photo, request.undo)
                     true
@@ -396,11 +389,11 @@ class PickyModel(app: Application) : AndroidViewModel(app) {
                 val path = requireNotNull(step.transfer)
                 val move = if (request.undo) path.reverse() else path
                 val (photos, round) = withContext(Dispatchers.IO) {
-                    db.prepare(step, request.undo, peers = request.peers)
+                    db.prepare(step, request.undo, mode, peers = request.peers)
                     media.move(step.photo, move)
-                    db.resolve(step, request.peers, request.undo)
+                    db.resolve(mode, step, request.peers, request.undo)
                     val photos = media.scan()
-                    photos to db.read(photos)
+                    photos to db.read(photos, mode)
                 }
                 session = round
                 album = photos

@@ -37,6 +37,12 @@ class Session {
     private var lastCluster = 0
     val nextCluster get() = lastCluster + 1
 
+    // A refresh only appends newcomers. Hidden photos retain their saved position on disk.
+    fun newcomers(album: Album): List<Photo> {
+        val queued = remaining.mapTo(hashSetOf()) { it.key }
+        return album.photos.filter { eligible(it) && queued.add(it.key) }.shuffled()
+    }
+
     fun candidates(album: Album) = album.photos.filter { eligible(it) && it.key !in clusters }
 
     fun appendGroups(groups: List<List<Photo>>) {

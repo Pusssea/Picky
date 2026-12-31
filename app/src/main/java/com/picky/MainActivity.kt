@@ -123,28 +123,34 @@ private fun PickyApp(model: PickyModel) {
     }
     val album = model.album
     val deck = model.deck
-    val back = { model.navigate(false) }
+    val home = { model.open(Round.ALL) }
+    val back = {
+        if (model.mode == Round.MONTH && !model.choosingMonths) model.open(Round.MONTH)
+        else home()
+    }
     val progress = model.scanProgress
     val tab = model.tab
     val trash = rememberTrashRequest(model::canTrash, model::trashed)
-    var replacement by remember { mutableStateOf<Pair<Set<Int>, Boolean>?>(null) }
-    replacement?.let { (range, pk) ->
+    var replacement by remember { mutableStateOf<Set<Int>?>(null) }
+    replacement?.let { range ->
         AlertDialog(
             onDismissRequest = { replacement = null },
             title = { Text("开始新一轮整理？") },
-            text = { Text("将重新排列未处理的照片。已保留、待删除和已收藏的照片都会跳过。本轮撤回历史会清空。") },
+            text = { Text("将重新排列未处理的照片。已保留、待删除和已收藏的照片都会跳过。选月模式的撤回历史会清空。") },
             dismissButton = { TextButton({ replacement = null }) { Text("取消") } },
-            confirmButton = { TextButton({ replacement = null; model.start(range, pk) }) { Text("开始整理") } }
+            confirmButton = { TextButton({ replacement = null; model.start(range) }) { Text("开始整理") } }
         )
     }
     var settings by rememberSaveable { mutableStateOf(false) }
     val holder = rememberSaveableStateHolder()
     LaunchedEffect(tab) { if (tab == null) holder.removeState("review") }
     val openSettings = { settings = true }
-    LaunchedEffect(model.sorting) {
-        if (model.sorting) holder.removeState("months")
+    LaunchedEffect(model.choosingMonths) {
+        if (!model.choosingMonths) holder.removeState("months")
     }
-    BackHandler(model.sorting && !settings) { if (move == null) back() }
+    BackHandler(!settings && (model.mode != Round.ALL || model.starting)) {
+        if (move == null && !model.starting) back()
+    }
     when {
         move != null || model.checkingTrash -> CircularProgressIndicator()
         settings -> SettingsScreen(model.options, model::configure, album, model::inspectRecords) { settings = false }
@@ -163,9 +169,8 @@ private fun PickyApp(model: PickyModel) {
             }) { Text("打开系统设置") }
         }
         model.failure -> Notice("暂时无法读取图库", "重试", model::refresh)
-        model.starting && progress != null -> {
+        model.mode == Round.PK && progress != null && deck?.groupsTotal == 0 && tab == null -> {
             val (done, total) = progress
-            BackHandler { model.cancelScan() }
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text("正在查找相似照片", style = LocalStyle.current.type.titleLarge)
                 Spacer(Modifier.height(LocalStyle.current.gap))
@@ -173,7 +178,7 @@ private fun PickyApp(model: PickyModel) {
                     LinearProgressIndicator(progress = { done.toFloat() / total })
                     Text("$done / $total")
                 } else LinearProgressIndicator()
-                TextButton(model::cancelScan) { Text("取消") }
+                TextButton(home) { Text("取消") }
             }
         }
         album == null || model.starting -> CircularProgressIndicator()
@@ -186,10 +191,12 @@ private fun PickyApp(model: PickyModel) {
             ReviewScreen(tab, model.grid, deck, model.options, album, model.filed.size,
                 model::fileStars, model::undoFiling, model::show, model::changeMark, trash)
         }
-        model.sorting && deck != null -> key(model.revision) {
+        !model.choosingMonths && deck != null -> key(model.mode, model.revision) {
             if (deck.match != null) PkScreen(deck, album, model.options, back, openSettings, model::show,
                 model::pick, progress != null, { model.undo(deck.previous?.first) })
             else SortScreen(deck, back, model::show, model.options, openSettings, album,
+                if (model.mode == Round.ALL) model::open else null,
+                if (model.access == Access.PARTIAL) request else null, model::refresh,
                 { decision, target -> model.decide(deck.upcoming.firstOrNull(), decision, target) },
                 { model.undo(deck.previous?.first) })
         }
@@ -197,10 +204,10 @@ private fun PickyApp(model: PickyModel) {
             val pending by produceState<Album?>(null, album, deck) { value = model.pending(album) }
             val remaining = pending
             if (remaining == null) CircularProgressIndicator()
-            else MonthsScreen(remaining, model.access == Access.PARTIAL, request, openSettings, deck,
-                model::show, { model.navigate(true) }) { selected, pk ->
-                if (deck != null && deck.previous != null && model.options.undoEnabled && !(pk && deck.match != null))
-                    replacement = selected to pk else model.start(selected, pk)
+            else MonthsScreen(remaining, model.access == Access.PARTIAL, request, home, openSettings, deck,
+                model::show, model::resumeMonths) { selected ->
+                if (deck?.previous != null && model.options.undoEnabled)
+                    replacement = selected else model.start(selected)
             }
         }
     }

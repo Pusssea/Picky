@@ -97,7 +97,11 @@ fun PkScreen(
             }
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 if (group.isEmpty()) {
-                    Notice(if (scanning) "正在查找下一组…" else "已完成 ${deck.groupsDone} 组 PK", "返回月份", back)
+                    Notice(when {
+                        scanning -> "正在查找下一组…"
+                        deck.groupsDone == 0 -> "没有找到相似照片"
+                        else -> "已完成 ${deck.groupsDone} 组 PK"
+                    }, "返回全部照片", back)
                 } else Arena(group, options, album, choice, animation.asState(), reduced,
                     { aiming = it }, { ready = it }, { removing = it }, ::submit)
             }

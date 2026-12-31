@@ -5,14 +5,13 @@ import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import androidx.core.database.sqlite.transaction
 import androidx.datastore.preferences.preferencesDataStore
-import androidx.datastore.preferences.core.booleanPreferencesKey
 import com.picky.domain.*
 
 val Context.preferences by preferencesDataStore("picky")
-val resumeSort = booleanPreferencesKey("resume_sort")
+enum class Round(val table: String) { ALL("all_deck"), MONTH("deck"), PK("pk_deck") }
 
 /** Single writer owned by PickyModel. A swipe touches one ordered row and one queue row. */
-class Records(context: Context) : SQLiteOpenHelper(context, "picky.db", null, 6) {
+class Records(context: Context) : SQLiteOpenHelper(context, "picky.db", null, 7) {
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("CREATE TABLE deck (position INTEGER PRIMARY KEY, photo TEXT UNIQUE, direction TEXT, prior TEXT, decided INTEGER UNIQUE)")
         db.execSQL("CREATE TABLE marks (photo TEXT PRIMARY KEY, kind TEXT NOT NULL)")
@@ -20,6 +19,7 @@ class Records(context: Context) : SQLiteOpenHelper(context, "picky.db", null, 6)
         addReviewTransfers(db)
         addProgress(db)
         addGroups(db)
+        splitRounds(db)
     }
 
     private fun addTransfers(db: SQLiteDatabase) {
@@ -52,26 +52,31 @@ class Records(context: Context) : SQLiteOpenHelper(context, "picky.db", null, 6)
         if (oldVersion < 4) addReviewTransfers(db)
         if (oldVersion < 5) addProgress(db)
         if (oldVersion < 6) addGroups(db)
+        if (oldVersion < 7) splitRounds(db)
     }
 
-    private fun SQLiteDatabase.resetDeck() {
-        // If an old transfer is still hidden, reconcile only its own photo later.
-        execSQL("UPDATE transfers SET peers=NULL WHERE review=0")
-        execSQL("DELETE FROM deck")
+    private fun splitRounds(db: SQLiteDatabase) {
+        for (mode in listOf(Round.ALL, Round.PK)) {
+            db.execSQL("CREATE TABLE ${mode.table} (position INTEGER PRIMARY KEY, photo TEXT UNIQUE, direction TEXT, " +
+                "prior TEXT, decided INTEGER UNIQUE, source TEXT, destination TEXT, cluster INTEGER NOT NULL DEFAULT 0)")
+        }
+        db.execSQL("ALTER TABLE transfers ADD COLUMN mode TEXT NOT NULL DEFAULT 'MONTH'")
+        db.execSQL("UPDATE transfers SET mode='PK' WHERE peers IS NOT NULL")
+        db.execSQL("INSERT INTO pk_deck SELECT position,photo,direction,prior,decided,source,destination,cluster FROM deck WHERE cluster>0")
+        db.execSQL("DELETE FROM deck WHERE cluster>0")
     }
 
     fun start(photos: List<Photo>) = writableDatabase.transaction {
-        resetDeck()
-        insertGroups(listOf(photos), 0)
+        execSQL("DELETE FROM deck")
+        insertGroups(Round.MONTH, listOf(photos), 0)
     }
 
     fun appendGroups(groups: List<List<Photo>>, firstId: Int) = writableDatabase.transaction {
-        if (firstId == 1) resetDeck()
-        insertGroups(groups, firstId)
+        insertGroups(Round.PK, groups, firstId)
     }
 
-    private fun SQLiteDatabase.insertGroups(groups: List<List<Photo>>, firstId: Int) {
-        compileStatement("INSERT INTO deck(photo,cluster) VALUES (?,?)").use { insert ->
+    private fun SQLiteDatabase.insertGroups(mode: Round, groups: List<List<Photo>>, firstId: Int) {
+        compileStatement("INSERT INTO ${mode.table}(photo,cluster) VALUES (?,?)").use { insert ->
             groups.forEachIndexed { index, photos ->
                 insert.bindLong(2, (firstId + index).toLong())
                 for (photo in photos) {
@@ -83,15 +88,15 @@ class Records(context: Context) : SQLiteOpenHelper(context, "picky.db", null, 6)
     }
 
     // Journal the authorized operation before touching MediaStore. Recovery never moves a file.
-    fun prepare(step: Step, undo: Boolean, review: Boolean = false, peers: List<String> = emptyList()) {
+    fun prepare(step: Step, undo: Boolean, mode: Round, review: Boolean = false, peers: List<String> = emptyList()) {
         val path = requireNotNull(step.transfer)
-        writableDatabase.execSQL("INSERT OR REPLACE INTO transfers VALUES (?,?,?,?,?,?,?)",
+        writableDatabase.execSQL("INSERT OR REPLACE INTO transfers VALUES (?,?,?,?,?,?,?,?)",
             arrayOf<Any?>(step.photo.key, path.from, path.to, step.before?.name, if (undo) 1 else 0, if (review) 1 else 0,
-                peers.takeIf { it.isNotEmpty() }?.joinToString("\n")))
+                peers.takeIf { it.isNotEmpty() }?.joinToString("\n"), mode.name))
     }
 
     private fun recover(visible: Map<String, Photo>) {
-        readableDatabase.rawQuery("SELECT photo, source, destination, prior, undo, review, peers FROM transfers", null).use {
+        readableDatabase.rawQuery("SELECT photo, source, destination, prior, undo, review, peers, mode FROM transfers", null).use {
             while (it.moveToNext()) {
                 val photo = visible[it.getString(0)] ?: continue
                 val path = Transfer(it.getString(1), it.getString(2))
@@ -99,13 +104,13 @@ class Records(context: Context) : SQLiteOpenHelper(context, "picky.db", null, 6)
                 val step = Step(photo, Decision.FAVORITE, it.getString(3)?.let(Decision::valueOf), path)
                 if (photo.folder?.path == (if (undo) path.from else path.to)) {
                     if (it.getInt(5) != 0) finishReview(photo, undo)
-                    else resolve(step, it.getString(6)?.split("\n").orEmpty(), undo)
+                    else resolve(Round.valueOf(it.getString(7)), step, it.getString(6)?.split("\n").orEmpty(), undo)
                 } else writableDatabase.execSQL("DELETE FROM transfers WHERE photo=?", arrayOf(photo.key))
             }
         }
     }
 
-    fun read(album: Album): Session {
+    fun read(album: Album, mode: Round): Session {
         val visible = album.photos.associateBy { it.key }
         recover(visible)
         val session = Session()
@@ -115,7 +120,13 @@ class Records(context: Context) : SQLiteOpenHelper(context, "picky.db", null, 6)
                 session.mark(photo, Decision.valueOf(it.getString(1)))
             }
         }
-        readableDatabase.rawQuery("SELECT photo, direction, prior, source, destination, cluster FROM deck ORDER BY decided, position", null).use {
+        if (mode == Round.PK) {
+            // A decision in another mode invalidates the entire unplayed group. Its other
+            // candidates may be matched again. A mere permission change never breaks a group.
+            writableDatabase.execSQL("DELETE FROM pk_deck WHERE cluster IN (" +
+                "SELECT cluster FROM pk_deck JOIN marks USING(photo) WHERE direction IS NULL)")
+        }
+        readableDatabase.rawQuery("SELECT photo, direction, prior, source, destination, cluster FROM ${mode.table} ORDER BY decided, position", null).use {
             while (it.moveToNext()) {
                 val key = it.getString(0)
                 if (it.getInt(5) > 0) session.clusters[key] = it.getInt(5)
@@ -126,6 +137,13 @@ class Records(context: Context) : SQLiteOpenHelper(context, "picky.db", null, 6)
                 else session.history.addLast(Step(photo, Decision.valueOf(it.getString(1)),
                     it.getString(2)?.let(Decision::valueOf),
                     it.getString(3)?.let { source -> Transfer(source, it.getString(4)) }))
+            }
+        }
+        if (mode == Round.ALL) {
+            val additions = session.newcomers(album)
+            if (additions.isNotEmpty()) {
+                writableDatabase.transaction { insertGroups(mode, listOf(additions), 0) }
+                session.remaining.addAll(additions)
             }
         }
         session.restoreGroups()
@@ -140,30 +158,30 @@ class Records(context: Context) : SQLiteOpenHelper(context, "picky.db", null, 6)
 
     // The last step anchors undo. For an all-remove decision it also has REMOVE.
     // Persist only the keys displayed to the user, never a later scan batch.
-    fun resolve(winner: Step, peers: List<String>, undo: Boolean) = writableDatabase.transaction {
+    fun resolve(mode: Round, winner: Step, peers: List<String>, undo: Boolean) = writableDatabase.transaction {
         for (key in peers) {
             if (undo) {
-                execSQL("UPDATE deck SET direction=NULL,decided=NULL WHERE photo=?", arrayOf(key))
+                execSQL("UPDATE ${mode.table} SET direction=NULL,decided=NULL WHERE photo=?", arrayOf(key))
                 writeMark(key, null)
             } else {
-                execSQL("UPDATE deck SET direction='REMOVE',decided=(SELECT COALESCE(MAX(decided),0)+1 FROM deck) WHERE photo=?",
+                execSQL("UPDATE ${mode.table} SET direction='REMOVE',decided=(SELECT COALESCE(MAX(decided),0)+1 FROM ${mode.table}) WHERE photo=?",
                     arrayOf(key))
                 writeMark(key, Decision.REMOVE)
             }
         }
-        if (undo) rewind(winner) else decide(winner)
+        if (undo) rewind(mode, winner) else decide(mode, winner)
     }
 
-    fun decide(step: Step) = writableDatabase.transaction {
+    fun decide(mode: Round, step: Step) = writableDatabase.transaction {
         // After access changes, cards may be processed out of their original order.
-        execSQL("UPDATE deck SET direction=?,prior=?,source=?,destination=?,decided=(SELECT COALESCE(MAX(decided),0)+1 FROM deck) WHERE photo=?",
+        execSQL("UPDATE ${mode.table} SET direction=?,prior=?,source=?,destination=?,decided=(SELECT COALESCE(MAX(decided),0)+1 FROM ${mode.table}) WHERE photo=?",
             arrayOf(step.direction.name, step.before?.name, step.transfer?.from, step.transfer?.to, step.photo.key))
         if (step.transfer != null) execSQL("DELETE FROM transfers WHERE photo=?", arrayOf(step.photo.key))
         writeMark(step.photo.key, step.mark)
     }
 
-    fun rewind(step: Step) = writableDatabase.transaction {
-        execSQL("UPDATE deck SET direction=NULL,prior=NULL,source=NULL,destination=NULL,decided=NULL WHERE photo=?", arrayOf(step.photo.key))
+    fun rewind(mode: Round, step: Step) = writableDatabase.transaction {
+        execSQL("UPDATE ${mode.table} SET direction=NULL,prior=NULL,source=NULL,destination=NULL,decided=NULL WHERE photo=?", arrayOf(step.photo.key))
         if (step.transfer != null) execSQL("DELETE FROM transfers WHERE photo=?", arrayOf(step.photo.key))
         writeMark(step.photo.key, step.before)
     }
@@ -186,7 +204,7 @@ class Records(context: Context) : SQLiteOpenHelper(context, "picky.db", null, 6)
             if (update("marks", android.content.ContentValues().apply { put("kind", Decision.KEEP.name) },
                     "photo=? AND kind=?", arrayOf(key, Decision.REMOVE.name)) != 1) continue
             execSQL("DELETE FROM transfers WHERE photo=?", arrayOf(key))
-            execSQL("DELETE FROM deck WHERE photo=?", arrayOf(key))
+            for (mode in Round.entries) execSQL("DELETE FROM ${mode.table} WHERE photo=?", arrayOf(key))
         }
     }
 }

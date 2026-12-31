@@ -25,6 +25,22 @@ class SessionTest {
         assertEquals(listOf(b), round.queue(FAVORITE).toList())
     }
 
+    @Test fun allPhotosIncludesNewMonthsButSkipsEveryMarkAndCustomAlbums() {
+        val fresh = b.copy(uri = "fresh", month = 202601)
+        val star = b.copy(uri = "star")
+        val trash = b.copy(uri = "trash")
+        val custom = b.copy(uri = "custom", folder = Folder("phone", "Pictures/Travel/"))
+        round.apply(Step(a, KEEP, null))
+        round.mark(star, FAVORITE)
+        round.mark(trash, REMOVE)
+        val album = Album(listOf(a, b, fresh, star, trash, custom))
+        assertEquals(listOf(fresh), round.newcomers(album))
+        round.remaining.addAll(round.newcomers(album))
+        assertEquals(round.pending(album).photos, round.remaining.toList())
+        assertTrue(round.newcomers(album).isEmpty())
+        assertEquals(b, round.remaining.first())
+    }
+
     @Test fun undoRestoresOrderAndEarlierQueueMembership() {
         round.mark(a, FAVORITE)
         round.apply(Step(a, REMOVE, round.previous(a)))

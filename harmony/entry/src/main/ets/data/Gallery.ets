@@ -34,7 +34,9 @@ export class Gallery {
   }
 
   readable(): boolean {
-    return this.manager.checkAccessTokenSync(this.ctx.applicationInfo.accessTokenId, READ) ===
+    const token = this.ctx.applicationInfo?.accessTokenId
+    if (token === undefined) return false
+    return this.manager.checkAccessTokenSync(token, READ) ===
       abilityAccessCtrl.GrantStatus.PERMISSION_GRANTED
   }
 

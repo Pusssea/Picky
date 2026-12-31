@@ -1,5 +1,6 @@
 package com.picky.ui.screens
 
+import com.picky.ui.components.withTap
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -57,7 +58,7 @@ internal fun MediaRecords(album: Album?, inspect: suspend () -> List<MediaEntry>
                         matches.isEmpty() -> "没有可见的匹配记录"
                         else -> "共 ${matches.size} 张，回收站 $trashed 张"
                     }, Modifier.weight(1f), style = s.type.titleMedium)
-                    TextButton({ revision++ }, enabled = failed || visible != null) { Text("刷新") }
+                    TextButton(withTap { revision++ }, enabled = failed || visible != null) { Text("刷新") }
                 }
             }
             if (visible != null) items(matches, key = { it.key }) { row ->

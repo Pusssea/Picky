@@ -1,5 +1,6 @@
 package com.picky.ui.screens
 
+import com.picky.ui.components.withTap
 import android.Manifest.permission.ACCESS_MEDIA_LOCATION
 import android.content.Context
 import android.content.Intent
@@ -62,15 +63,15 @@ internal fun MediaAccessSettings() {
     Text("媒体管理也可能免去系统回收提示。Picky 会保留应用内复核和确认。", color = s.muted, style = s.type.bodySmall)
     Column(Modifier.fillMaxWidth()) {
         if (!full) {
-            TextButton({ settings(Settings.ACTION_APPLICATION_DETAILS_SETTINGS) }) { Text("管理照片权限") }
+            TextButton(withTap { settings(Settings.ACTION_APPLICATION_DETAILS_SETTINGS) }) { Text("管理照片权限") }
         }
         if (full || manager) {
-            TextButton({ settings(Settings.ACTION_REQUEST_MANAGE_MEDIA) }) {
+            TextButton(withTap { settings(Settings.ACTION_REQUEST_MANAGE_MEDIA) }) {
                 Text(if (manager) "管理已开启的媒体权限" else "前往系统开启媒体管理")
             }
         }
         if (manager && full) {
-            TextButton({
+            TextButton(withTap {
                 if (location) settings(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
                 else permission.launch(ACCESS_MEDIA_LOCATION)
             }) { Text(if (location) "管理照片位置权限" else "允许访问照片位置信息") }

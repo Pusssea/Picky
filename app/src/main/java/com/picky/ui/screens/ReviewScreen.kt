@@ -8,7 +8,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.*
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.*
@@ -89,6 +88,7 @@ fun ReviewScreen(
     val s = LocalStyle.current
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
+    val view = LocalView.current
     val removing = kind == Decision.REMOVE
     val undoEnabled = options.undoEnabled
     var selected by rememberSaveable(kind) { mutableStateOf<String?>(null) }
@@ -125,7 +125,10 @@ fun ReviewScreen(
             snackbar.currentSnackbarData?.dismiss()
             val result = snackbar.showSnackbar(if (!removing) "已取消收藏" else if (next == Decision.KEEP) "已保留" else "已加入临时收藏",
                 if (undoEnabled) "撤回" else null, duration = SnackbarDuration.Short)
-            if (result == SnackbarResult.ActionPerformed) change(photo, next, kind)
+            if (result == SnackbarResult.ActionPerformed) {
+                view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                change(photo, next, kind)
+            }
         }
     }
     val goBack = { if (choosing || preview != null) resetSelection() else show(null) }
@@ -136,7 +139,7 @@ fun ReviewScreen(
                 verticalAlignment = Alignment.CenterVertically) {
                 Tool(s.icons.back, "返回", onClick = goBack)
                 for (tab in listOf(Decision.REMOVE, Decision.FAVORITE)) {
-                    Tab(selected = kind == tab, onClick = { selected = null; show(tab) },
+                    Tab(selected = kind == tab, onClick = withTap { selected = null; show(tab) },
                         modifier = Modifier.weight(1f), selectedContentColor = s.ink, unselectedContentColor = s.muted) {
                         Column(Modifier.heightIn(min = 48.dp), verticalArrangement = Arrangement.Center,
                             horizontalAlignment = Alignment.CenterHorizontally) {
@@ -152,9 +155,9 @@ fun ReviewScreen(
                 Row(Modifier.fillMaxWidth().padding(horizontal = s.gap),
                     verticalAlignment = Alignment.CenterVertically) {
                     if (choosing) {
-                        TextButton({ resetSelection() }) { Text("取消") }
+                        TextButton(withTap { resetSelection() }) { Text("取消") }
                         Text("已选 ${batch.size} 张", Modifier.weight(1f), style = s.type.bodyMedium)
-                        TextButton({
+                        TextButton(withTap {
                             picked = if (batch.size == minOf(BatchSize, photos.size)) emptyList()
                                 else photos.take(BatchSize).map { it.key }
                         }) {
@@ -162,10 +165,10 @@ fun ReviewScreen(
                                 else if (photos.size > BatchSize) "前 $BatchSize 张" else "全选")
                         }
                     } else {
-                        TextButton({ filing = true }) { Text("新建相册") }
+                        TextButton(withTap { filing = true }) { Text("新建相册") }
                         Spacer(Modifier.weight(1f))
                         if (undoEnabled && filedCount > 0) {
-                            TextButton(undoFiling) { Text("撤回存入 $filedCount 张") }
+                            TextButton(withTap(undoFiling)) { Text("撤回存入 $filedCount 张") }
                         }
                     }
                 }
@@ -176,7 +179,7 @@ fun ReviewScreen(
                         RestorePhoto(preview, options.strength, { selected = null }) { removeFromList(preview, it) }
                     }
                     preview != null -> Box(
-                        Modifier.fillMaxSize().clickable(onClickLabel = "关闭预览") { selected = null },
+                        Modifier.fillMaxSize().tapTarget(onClickLabel = "关闭预览") { selected = null },
                         contentAlignment = Alignment.Center
                     ) {
                         FittedPhoto(preview.uri, "照片预览", Modifier.previewPhoto(preview.uri))
@@ -190,10 +193,10 @@ fun ReviewScreen(
                         ) {
                             itemsIndexed(photos, key = { _, photo -> photo.key }) { index, photo ->
                                 val checked = photo.key in picked
-                                val action = if (choosing) Modifier.toggleable(checked, role = Role.Checkbox,
+                                val action = if (choosing) Modifier.toggleTarget(checked, role = Role.Checkbox,
                                     enabled = checked || picked.size < BatchSize) {
                                     picked = if (it) picked + photo.key else picked - photo.key
-                                } else Modifier.clickable { selected = photo.key }
+                                } else Modifier.tapTarget { selected = photo.key }
                                 Box(Modifier.aspectRatio(1f).clip(s.corners).background(s.rule)
                                     .previewPhoto(photo.uri, thumbnail = true).then(action)) {
                                     AsyncImage(photo.uri, "第 ${index + 1} 张", Modifier.fillMaxSize(),
@@ -231,7 +234,7 @@ fun ReviewScreen(
                         if (preview == null && !choosing) choosing = true else filing = true
                     }
                     if (preview != null) {
-                        TextButton({ removeFromList(preview) }, Modifier.align(Alignment.CenterHorizontally)) { Text("取消收藏") }
+                        TextButton(withTap { removeFromList(preview) }, Modifier.align(Alignment.CenterHorizontally)) { Text("取消收藏") }
                     }
                 }
             } else if (removing && photos.isNotEmpty()) {
@@ -266,9 +269,9 @@ fun ReviewScreen(
                 val scope = if (excluded == 0) "本次处理" else "跳过只读和未知目录，处理"
                 Text("$scope ${reviewed.size} 张，恢复期限由系统决定。$note\n\n通过兼容应用运行时，手机自带图库可能不会同步。")
             },
-            dismissButton = { TextButton(onClick = { confirm = false }) { Text("取消") } },
+            dismissButton = { TextButton(onClick = withTap { confirm = false }) { Text("取消") } },
             confirmButton = {
-                TextButton(onClick = { confirm = false; trash(reviewed) }) { Text(if (managed) "确认移入回收站" else "继续确认") }
+                TextButton(onClick = withTap { confirm = false; trash(reviewed) }) { Text(if (managed) "确认移入回收站" else "继续确认") }
             }
         )
     }
@@ -287,7 +290,7 @@ private fun RestorePhoto(photo: Photo, strength: Int, close: () -> Unit, restore
     var ready by remember { mutableStateOf(false) }
     val reduced = rememberReducedMotion()
     Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-        TextButton({ restore(Decision.FAVORITE) }, enabled = !motion.busy) {
+        TextButton(withTap { restore(Decision.FAVORITE) }, enabled = !motion.busy) {
             Icon(s.icons.favorite, null, tint = s.starIcon)
             Spacer(Modifier.width(6.dp))
             Text("改为收藏", color = s.ink)
@@ -295,7 +298,7 @@ private fun RestorePhoto(photo: Photo, strength: Int, close: () -> Unit, restore
         Box(Modifier.weight(1f).fillMaxWidth().clip(androidx.compose.ui.graphics.RectangleShape)
             .onSizeChanged { motion.bounds = it }.swipe(motion, ready, commit = restore),
             contentAlignment = Alignment.Center) {
-            Box(Modifier.fillMaxSize().clickable(onClick = close).graphicsLayer {
+            Box(Modifier.fillMaxSize().tapTarget(onClick = close).graphicsLayer {
                 translationX = motion.visualOffset.x
                 translationY = motion.visualOffset.y
             }, contentAlignment = Alignment.Center) {

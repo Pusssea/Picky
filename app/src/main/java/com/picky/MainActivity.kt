@@ -137,8 +137,8 @@ private fun PickyApp(model: PickyModel) {
             onDismissRequest = { replacement = null },
             title = { Text("开始新一轮整理？") },
             text = { Text("将重新排列未处理的照片。已保留、待删除和已收藏的照片都会跳过。选月模式的撤回历史会清空。") },
-            dismissButton = { TextButton({ replacement = null }) { Text("取消") } },
-            confirmButton = { TextButton({ replacement = null; model.start(range) }) { Text("开始整理") } }
+            dismissButton = { TextButton(withTap { replacement = null }) { Text("取消") } },
+            confirmButton = { TextButton(withTap { replacement = null; model.start(range) }) { Text("开始整理") } }
         )
     }
     var settings by rememberSaveable { mutableStateOf(false) }
@@ -158,12 +158,12 @@ private fun PickyApp(model: PickyModel) {
             Modifier.padding(LocalStyle.current.margin), horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Wordmark()
-            TextButton(openSettings) { Text("设置") }
+            TextButton(withTap(openSettings)) { Text("设置") }
             Spacer(Modifier.height(LocalStyle.current.margin))
             Text("选择允许整理的照片，所有操作都在本机完成。")
             Spacer(Modifier.height(LocalStyle.current.margin))
             PrimaryAction("允许访问照片", onClick = request)
-            TextButton(onClick = {
+            TextButton(onClick = withTap {
                 context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                     Uri.parse("package:${context.packageName}")))
             }) { Text("打开系统设置") }
@@ -178,15 +178,10 @@ private fun PickyApp(model: PickyModel) {
                     LinearProgressIndicator(progress = { done.toFloat() / total })
                     Text("$done / $total")
                 } else LinearProgressIndicator()
-                TextButton(home) { Text("取消") }
+                TextButton(withTap(home)) { Text("取消") }
             }
         }
         album == null || model.starting -> CircularProgressIndicator()
-        album.photos.isEmpty() -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            TextButton(openSettings) { Text("设置") }
-            Notice("没有可访问的照片", if (model.access == Access.PARTIAL) "重新选择" else "刷新",
-                if (model.access == Access.PARTIAL) request else model::refresh)
-        }
         tab != null -> holder.SaveableStateProvider("review") {
             ReviewScreen(tab, model.grid, deck, model.options, album, model.filed.size,
                 model::fileStars, model::undoFiling, model::show, model::changeMark, trash)

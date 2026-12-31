@@ -112,7 +112,7 @@ fun PkScreen(
                     Text(if (all) "本组 ${group.size} 张全部加入待删除" else "点选留一张，左滑整组待删",
                         Modifier.weight(1f), color = if (all) lerp(s.removeIcon, s.ink, .15f) else s.muted, style = s.type.bodyMedium)
                     if (options.pkTrashButton) {
-                        IconButton(onClick = { submit(Choice(group.last(), Decision.REMOVE, null, Offset.Zero)) },
+                        IconButton(onClick = withTap { submit(Choice(group.last(), Decision.REMOVE, null, Offset.Zero)) },
                             enabled = ready && !locked,
                             colors = IconButtonDefaults.filledIconButtonColors(
                                 containerColor = s.remove.copy(alpha = .10f), contentColor = s.removeIcon)) {
@@ -146,11 +146,11 @@ private fun WinnerSheet(photo: Photo, album: Album, dismiss: () -> Unit, commit:
             item {
                 Text("留下这张照片", Modifier.fillMaxWidth(), style = s.type.titleLarge)
                 Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton({ commit(Decision.KEEP, null) }, Modifier.weight(1f).heightIn(min = s.touchMin), shape = s.corners) {
+                    OutlinedButton(withTap { commit(Decision.KEEP, null) }, Modifier.weight(1f).heightIn(min = s.touchMin), shape = s.corners) {
                         Icon(s.icons.keep, null, tint = s.saveIcon)
                         Text("保留", color = s.ink)
                     }
-                    OutlinedButton({ commit(Decision.FAVORITE, null) }, Modifier.weight(1f).heightIn(min = s.touchMin), shape = s.corners) {
+                    OutlinedButton(withTap { commit(Decision.FAVORITE, null) }, Modifier.weight(1f).heightIn(min = s.touchMin), shape = s.corners) {
                         Icon(s.icons.favorite, null, tint = s.starIcon)
                         Text("临时收藏", color = s.ink)
                     }
@@ -160,13 +160,13 @@ private fun WinnerSheet(photo: Photo, album: Album, dismiss: () -> Unit, commit:
                 if (folders.isNotEmpty()) Text("移动原图到 Android 相册", Modifier.fillMaxWidth(), color = s.muted, style = s.type.bodySmall)
             }
             items(folders, key = { it.id }) { folder ->
-                Column(Modifier.fillMaxWidth().clickable { commit(Decision.FAVORITE, folder) }
+                Column(Modifier.fillMaxWidth().tapTarget { commit(Decision.FAVORITE, folder) }
                     .padding(vertical = s.gap)) {
                     Text(folder.name, style = s.type.titleMedium)
                     Text(folder.path, color = s.muted, style = s.type.bodySmall)
                 }
             }
-            item { TextButton(dismiss) { Text("重新选择") } }
+            item { TextButton(withTap(dismiss)) { Text("重新选择") } }
         }
     }
 }
@@ -290,7 +290,7 @@ private fun Arena(
                                 val radius = s.corners.topStart.toPx(this.size, this)
                                 RoundedCornerShape(radius / scale)
                             } else s.corners
-                        }.clickable(enabled = ready && !motion.busy, role = Role.Button) {
+                        }.tapTarget(enabled = ready && !motion.busy, role = Role.Button) {
                             if (!motion.busy && choice == null) {
                                 val action = when (options.pkTap) {
                                     PkTap.ASK -> null

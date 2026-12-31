@@ -30,7 +30,7 @@ fun Tool(
     icon: ImageVector, name: String, enabled: Boolean = true,
     tint: Color = LocalStyle.current.ink, onClick: () -> Unit
 ) {
-    IconButton(onClick = onClick, enabled = enabled, modifier = Modifier.size(48.dp)) {
+    IconButton(onClick = withTap(onClick), enabled = enabled, modifier = Modifier.size(48.dp)) {
         Icon(icon, name, tint = if (enabled) tint else tint.copy(alpha = .27f))
     }
 }
@@ -56,7 +56,7 @@ fun PrimaryAction(
 ) {
     val style = LocalStyle.current
     Button(
-        onClick = onClick, enabled = enabled, shape = style.corners,
+        onClick = withTap(onClick), enabled = enabled, shape = style.corners,
         modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
         colors = ButtonDefaults.buttonColors(containerColor = color, contentColor = style.paper),
         elevation = ButtonDefaults.buttonElevation(defaultElevation = style.elevation)
@@ -73,6 +73,6 @@ fun Notice(message: String, action: String? = null, onClick: () -> Unit = {}) {
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(message, color = LocalStyle.current.muted)
-        if (action != null) TextButton(onClick = onClick) { Text(action) }
+        if (action != null) TextButton(onClick = withTap(onClick)) { Text(action) }
     }
 }

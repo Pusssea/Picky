@@ -20,6 +20,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
@@ -76,7 +77,10 @@ fun SortScreen(
         return
     }
     Box(Modifier.fillMaxSize()) {
-        val compact = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < 420
+        val config = LocalConfiguration.current
+        val compact = config.screenHeightDp < 420
+        val progressLabel = "${deck.done} / ${deck.total}"
+        val splitHeader = config.screenWidthDp < 234 + (progressLabel.length * 9 + 46) * config.fontScale
         val actionPadding = if (compact) 2.dp else s.gap
         val disk = if (compact) s.touchMin else s.actionSize
         Column(Modifier.fillMaxSize()) {
@@ -87,18 +91,17 @@ fun SortScreen(
                 val idle = !motion.busy && !motion.dragging
                 if (modes == null) Tool(s.icons.back, "返回选月", idle, onClick = back)
                 if (modes != null || options.undoEnabled) Tool(Icons.Outlined.Settings, "设置", idle, onClick = settings)
+                if (modes != null && !options.undoEnabled) Spacer(Modifier.width(s.touchMin))
                 if (modes != null && options.undoEnabled) {
                     Tool(s.icons.undo, "撤回", last != null && idle && states[last.first.key] != null) {
                         last?.let { motion.undo(it.second, undo) }
                     }
                 }
-                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("${deck.done}   /   ${deck.total}", style = s.type.titleMedium)
+                if (splitHeader) Spacer(Modifier.weight(1f))
+                else Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(progressLabel, style = s.type.titleMedium)
                     Spacer(Modifier.height(5.dp))
-                    Box(Modifier.width(108.dp).height(2.dp).background(s.rule)) {
-                        Box(Modifier.fillMaxHeight().fillMaxWidth(deck.done.toFloat() / deck.total.coerceAtLeast(1))
-                            .background(s.accent))
-                    }
+                    ProgressTrack(deck, Modifier.width(108.dp))
                 }
                 if (modes != null) ModeMenu(idle, modes)
                 else if (options.undoEnabled) {
@@ -109,8 +112,15 @@ fun SortScreen(
                 } else Tool(Icons.Outlined.Settings, "设置", !motion.busy, onClick = settings)
             }
 
+            if (splitHeader) {
+                Row(Modifier.padding(horizontal = s.margin), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(s.gap)) {
+                    Text(progressLabel, style = s.type.titleMedium)
+                    ProgressTrack(deck, Modifier.weight(1f))
+                }
+            }
             if (manageAccess != null) {
-                TextButton(manageAccess, Modifier.align(Alignment.CenterHorizontally), enabled = !motion.busy) {
+                TextButton(withTap(manageAccess), Modifier.align(Alignment.CenterHorizontally), enabled = !motion.busy) {
                     Text("仅部分照片 · 管理授权")
                 }
             }
@@ -121,7 +131,11 @@ fun SortScreen(
             Box(Modifier.weight(1f).fillMaxWidth().clip(androidx.compose.ui.graphics.RectangleShape)
                 .onSizeChanged { motion.bounds = it }.swipe(motion, ready && states[top.key] == Load.READY) { action(it) }) {
                 if (top == null) {
-                    val label = if (deck.done == 0) "没有待整理的照片" else "已整理 ${deck.done} 张"
+                    val label = when {
+                        album.photos.isEmpty() -> "没有可访问的照片"
+                        deck.done == 0 -> "没有待整理的照片"
+                        else -> "已整理 ${deck.done} 张"
+                    }
                     if (modes == null) Notice(label, "返回选月", back)
                     else Notice(label, "刷新图库", refresh)
                 }
@@ -208,7 +222,7 @@ private fun ActionDisk(
     Box(
         Modifier.size(diameter)
             .clip(CircleShape).background(tint.copy(alpha = .09f))
-            .clickable(enabled = enabled, role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)
+            .tapTarget(enabled = enabled, role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)
             .semantics { contentDescription = name },
         contentAlignment = Alignment.Center
     ) {
@@ -223,13 +237,22 @@ internal fun QueueBar(deck: Deck, enabled: Boolean, queue: (Decision) -> Unit) {
     val compact = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < 420
     Row(Modifier.fillMaxWidth().heightIn(min = if (compact) s.touchMin else s.secondarySize), verticalAlignment = Alignment.CenterVertically) {
         val colors = ButtonDefaults.textButtonColors(contentColor = s.ink)
-        TextButton({ queue(Decision.REMOVE) }, Modifier.weight(1f), enabled = enabled, colors = colors) {
+        TextButton(withTap { queue(Decision.REMOVE) }, Modifier.weight(1f), enabled = enabled, colors = colors) {
             QueueCount(Decision.REMOVE, deck.trash)
         }
         VerticalDivider(Modifier.height(16.dp))
-        TextButton({ queue(Decision.FAVORITE) }, Modifier.weight(1f), enabled = enabled, colors = colors) {
+        TextButton(withTap { queue(Decision.FAVORITE) }, Modifier.weight(1f), enabled = enabled, colors = colors) {
             QueueCount(Decision.FAVORITE, deck.stars)
         }
+    }
+}
+
+@Composable
+private fun ProgressTrack(deck: Deck, modifier: Modifier) {
+    val s = LocalStyle.current
+    Box(modifier.height(2.dp).background(s.rule)) {
+        Box(Modifier.fillMaxHeight().fillMaxWidth(deck.done.toFloat() / deck.total.coerceAtLeast(1))
+            .background(s.accent))
     }
 }
 
@@ -238,14 +261,14 @@ private fun ModeMenu(enabled: Boolean, open: (Round) -> Unit) {
     val s = LocalStyle.current
     var expanded by remember { mutableStateOf(false) }
     Box {
-        TextButton({ expanded = true }, enabled = enabled, colors = ButtonDefaults.textButtonColors(contentColor = s.ink)) {
+        TextButton(withTap { expanded = true }, enabled = enabled, colors = ButtonDefaults.textButtonColors(contentColor = s.ink)) {
             Text("其他模式")
             Icon(Icons.Default.ArrowDropDown, null)
         }
         DropdownMenu(expanded, onDismissRequest = { expanded = false }, containerColor = s.paper,
             shape = s.corners, modifier = Modifier.widthIn(min = 208.dp)) {
-            DropdownMenuItem(text = { Text("按月选择") }, onClick = { expanded = false; open(Round.MONTH) })
-            DropdownMenuItem(text = { Text("相似照片 PK") }, onClick = { expanded = false; open(Round.PK) })
+            DropdownMenuItem(text = { Text("按月选择") }, onClick = withTap { expanded = false; open(Round.MONTH) })
+            DropdownMenuItem(text = { Text("相似照片 PK") }, onClick = withTap { expanded = false; open(Round.PK) })
             HorizontalDivider()
             for (name in listOf("模式三", "模式四")) {
                 DropdownMenuItem(text = { Text(name) }, enabled = false, onClick = {},

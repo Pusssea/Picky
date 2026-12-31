@@ -5,6 +5,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
+import androidx.compose.material.ripple.RippleAlpha
 import androidx.compose.runtime.*
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -70,6 +71,7 @@ class PickyIcons(
 
 val LocalStyle = staticCompositionLocalOf { Editorial() }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PickyTheme(dark: Boolean, particles: Int, content: @Composable () -> Unit) {
     val style = remember(dark, particles) {
@@ -80,7 +82,12 @@ fun PickyTheme(dark: Boolean, particles: Int, content: @Composable () -> Unit) {
             removeIcon = Color(0xFFFF847E), starIcon = Color(0xFFFFCC63), saveIcon = Color(0xFF65D59B)
         )
     }
-    CompositionLocalProvider(LocalStyle provides style) {
+    val ripple = remember {
+        RippleConfiguration(rippleAlpha = RippleAlpha(
+            draggedAlpha = .16f, focusedAlpha = .12f, hoveredAlpha = .08f, pressedAlpha = .18f
+        ))
+    }
+    CompositionLocalProvider(LocalStyle provides style, LocalRippleConfiguration provides ripple) {
         with(style) {
             MaterialTheme(
                 colorScheme = (if (dark) darkColorScheme() else lightColorScheme()).copy(

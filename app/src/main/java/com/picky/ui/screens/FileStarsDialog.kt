@@ -1,7 +1,8 @@
 package com.picky.ui.screens
 
+import com.picky.ui.components.tapTarget
+import com.picky.ui.components.withTap
 import android.provider.MediaStore
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -46,12 +47,12 @@ internal fun FileStarsDialog(
                             })
                         })
                 } else {
-                    TextButton({ creating = true }) { Text("新建相册") }
+                    TextButton(withTap { creating = true }) { Text("新建相册") }
                     if (folders.isEmpty()) Text("暂无其他可用相册", color = s.muted)
                     LazyColumn(Modifier.heightIn(max = 340.dp)) {
                         items(folders, key = { it.id }) { folder ->
                             HorizontalDivider()
-                            Column(Modifier.fillMaxWidth().clickable { save(folder, false) }
+                            Column(Modifier.fillMaxWidth().tapTarget { save(folder, false) }
                                 .padding(vertical = 12.dp)) {
                                 Text(folder.name, style = s.type.titleMedium)
                                 Text(folder.path, maxLines = 2, overflow = TextOverflow.Ellipsis,
@@ -62,9 +63,9 @@ internal fun FileStarsDialog(
                 }
             }
         },
-        dismissButton = { TextButton(back) { Text(if (creating && photos.isNotEmpty()) "返回" else "取消") } },
+        dismissButton = { TextButton(withTap(back)) { Text(if (creating && photos.isNotEmpty()) "返回" else "取消") } },
         confirmButton = {
-            if (creating) TextButton({ target?.let { save(it, true) } }, enabled = valid) {
+            if (creating) TextButton(withTap { target?.let { save(it, true) } }, enabled = valid) {
                 Text(if (photos.isEmpty()) "新建" else "新建并存入")
             }
         }

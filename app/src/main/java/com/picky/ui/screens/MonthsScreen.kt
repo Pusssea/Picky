@@ -10,7 +10,6 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import kotlin.math.ceil
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.material.icons.Icons
@@ -54,7 +53,7 @@ fun MonthsScreen(
                     Tool(s.icons.back, "返回全部照片", onClick = back)
                     Text("按月选择", style = s.type.titleLarge)
                     Spacer(Modifier.weight(1f))
-                    if (partial) TextButton(onClick = request) { Text("管理授权") }
+                    if (partial) TextButton(onClick = withTap(request)) { Text("管理授权") }
                     Tool(Icons.Outlined.Settings, "设置", onClick = settings)
                 }
                 HorizontalDivider(color = s.ink)
@@ -81,7 +80,7 @@ fun MonthsScreen(
                                 }
                             }
                         }
-                        Row(Modifier.align(Alignment.CenterVertically).heightIn(min = s.touchMin).toggleable(all, role = Role.Checkbox) {
+                        Row(Modifier.align(Alignment.CenterVertically).heightIn(min = s.touchMin).toggleTarget(all, role = Role.Checkbox) {
                             selection = if (it) album.months.keys.toIntArray() else intArrayOf()
                         }, verticalAlignment = Alignment.CenterVertically) {
                             Text("全部待整理", color = if (all) s.accent else s.ink, style = s.type.bodyMedium)
@@ -100,7 +99,7 @@ fun MonthsScreen(
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text("待整理 ${album.photos.size} 张", Modifier.weight(1f), style = s.type.bodyMedium, color = s.muted)
                 for (kind in listOf(Decision.REMOVE, Decision.FAVORITE)) {
-                    TextButton({ queue(kind) }, colors = ButtonDefaults.textButtonColors(contentColor = s.ink)) {
+                    TextButton(withTap { queue(kind) }, colors = ButtonDefaults.textButtonColors(contentColor = s.ink)) {
                         QueueCount(kind, if (kind == Decision.REMOVE) resume.trash else resume.stars)
                     }
                 }
@@ -201,7 +200,7 @@ private fun MonthCell(month: Int, photos: List<Photo>, picked: Boolean, thumb: D
     Column(modifier.padding(2.dp).clip(RoundedCornerShape(s.monthRadius))
         .background(if (picked) s.selection else Color.Transparent)
         .semantics { selected = picked }
-        .clickable(enabled = enabled, onClick = onClick)
+        .tapTarget(enabled = enabled, onClick = onClick)
         .padding(start = s.monthInset, top = s.monthInset, end = s.monthInset)) {
         Box(Modifier.fillMaxWidth().height(thumb).clip(s.corners).background(s.rule.copy(alpha = .52f))) {
             if (enabled) AsyncImage(

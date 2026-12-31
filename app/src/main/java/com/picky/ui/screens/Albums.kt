@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.grid.*
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -45,7 +44,7 @@ fun AlbumPreferences(album: Album, options: Options, change: (Options) -> Unit) 
     val visible = remember(options.pinned, album) { options.visible(album) }
     var editing by rememberSaveable { mutableStateOf(false) }
     var palette by rememberSaveable { mutableStateOf<String?>(null) }
-    Row(Modifier.fillMaxWidth().clickable { editing = true }.heightIn(min = 56.dp),
+    Row(Modifier.fillMaxWidth().tapTarget { editing = true }.heightIn(min = 56.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("收藏夹相册", Modifier.weight(1f), style = s.type.titleMedium)
         Text("${visible.size} / 4", style = s.type.bodyMedium, color = s.muted)
@@ -65,7 +64,7 @@ fun AlbumPreferences(album: Album, options: Options, change: (Options) -> Unit) 
                         val selected = folder in visible
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Row(Modifier.weight(1f).heightIn(min = 64.dp)
-                                .toggleable(selected, enabled = selected || visible.size < 4, role = Role.Checkbox) {
+                                .toggleTarget(selected, enabled = selected || visible.size < 4, role = Role.Checkbox) {
                                     val ids = options.pinned ?: visible.mapTo(mutableSetOf()) { item -> item.id }
                                     change(options.copy(pinned = if (it) ids + folder.id else ids - folder.id))
                                 }, verticalAlignment = Alignment.CenterVertically) {
@@ -76,7 +75,7 @@ fun AlbumPreferences(album: Album, options: Options, change: (Options) -> Unit) 
                                         maxLines = 2, overflow = TextOverflow.Ellipsis)
                                 }
                             }
-                            TextButton({ palette = folder.id }) {
+                            TextButton(withTap { palette = folder.id }) {
                                 Text("配色", color = s.ink, style = s.type.labelMedium,
                                     modifier = Modifier.background(options.tint(folder).copy(alpha = .16f), s.corners)
                                         .padding(horizontal = 8.dp, vertical = 4.dp))
@@ -84,7 +83,7 @@ fun AlbumPreferences(album: Album, options: Options, change: (Options) -> Unit) 
                         }
                     }
                 }
-                TextButton({ editing = false }, Modifier.align(Alignment.End)) { Text("完成") }
+                TextButton(withTap { editing = false }, Modifier.align(Alignment.End)) { Text("完成") }
             }
         }
     }
@@ -95,7 +94,7 @@ fun AlbumPreferences(album: Album, options: Options, change: (Options) -> Unit) 
                     for (row in swatches.indices.chunked(3)) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                             for (index in row) {
-                                IconButton({
+                                IconButton(withTap {
                                     change(options.copy(colors = options.colors + (folder.id to index)))
                                     palette = null
                                 }) {
@@ -109,7 +108,7 @@ fun AlbumPreferences(album: Album, options: Options, change: (Options) -> Unit) 
                         }
                     }
                 }
-            }, confirmButton = { TextButton({ palette = null }) { Text("取消") } })
+            }, confirmButton = { TextButton(withTap { palette = null }) { Text("取消") } })
     }
 }
 
@@ -121,7 +120,7 @@ fun AlbumShortcuts(folders: List<Folder>, options: Options, album: Album, enable
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
         for (folder in folders) {
             val tint = options.tint(folder)
-            Box(Modifier.heightIn(min = s.touchMin).clickable(enabled = enabled) { open(folder) },
+            Box(Modifier.heightIn(min = s.touchMin).tapTarget(enabled = enabled) { open(folder) },
                 contentAlignment = Alignment.Center) {
                 Row(Modifier.background(tint.copy(alpha = .14f), s.corners).padding(horizontal = 10.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -190,7 +189,7 @@ fun FolderScreen(folder: Folder, photos: List<Photo>, close: () -> Unit) {
         Text("Android · ${folder.path}", Modifier.padding(horizontal = s.gap), color = s.muted,
             style = s.type.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
         if (preview != null) {
-            Box(Modifier.fillMaxSize().clickable { key = null }, contentAlignment = Alignment.Center) {
+            Box(Modifier.fillMaxSize().tapTarget { key = null }, contentAlignment = Alignment.Center) {
                 FittedPhoto(preview.uri, "照片预览", Modifier.previewPhoto(preview.uri))
             }
         } else LazyVerticalGrid(columns = GridCells.Adaptive(104.dp), contentPadding = PaddingValues(s.gap),
@@ -198,7 +197,7 @@ fun FolderScreen(folder: Folder, photos: List<Photo>, close: () -> Unit) {
             itemsIndexed(photos, key = { _, photo -> photo.key }) { index, photo ->
                 AsyncImage(photo.uri, "预览第 ${index + 1} 张", contentScale = ContentScale.Crop,
                     modifier = Modifier.aspectRatio(1f).clip(s.corners).background(s.rule)
-                        .previewPhoto(photo.uri, thumbnail = true).clickable { key = photo.key })
+                        .previewPhoto(photo.uri, thumbnail = true).tapTarget { key = photo.key })
             }
         }
     }

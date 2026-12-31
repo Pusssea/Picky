@@ -15,9 +15,10 @@ export struct Home {
   private timer: number = -1
   private startX: number = 0
   private startY: number = 0
-  private first: number = 0
+  @State private first: number = 0
+  back: () => void = () => {}
   settings: () => void = () => {}
-  launch: (months: number[], pk: boolean) => void = () => {}
+  launch: (months: number[]) => void = () => {}
   review: (bin: boolean) => void = () => {}
 
   aboutToAppear(): void {
@@ -73,6 +74,9 @@ export struct Home {
       this.first = 0
     }
   }
+  private canResume(): boolean {
+    return !this.model.settings.pk && this.model.settings.months.length > 0 && this.model.groups.length > 0
+  }
   private pickAll(): void {
     this.selected = this.count() === this.model.available.length ? [] :
       Array.from(new Set<number>(this.model.available.map((p: Photo) => p.month)))
@@ -99,16 +103,21 @@ export struct Home {
       }.width('100%').height(32).padding({ left: 2, right: 2 })
     }.layoutWeight(1).height('100%').padding({ top: 7, left: 7, right: 7 })
     .backgroundColor(this.selected.includes(key) && rows.length ? this.theme.pink : Color.Transparent)
-    .opacity(rows.length ? 1 : 0.5).borderRadius(12).hitTestBehavior(HitTestMode.None)
+    .opacity(rows.length ? (this.first === key ? 0.7 : 1) : 0.5).borderRadius(12).hitTestBehavior(HitTestMode.None)
   }
 
   build() {
     Column() {
       Row() {
-        Text() {
-          Span('Picky').fontColor(this.theme.ink)
-          Span('.').fontColor(this.theme.accent)
-        }.fontFamily('serif').fontSize(42).fontStyle(FontStyle.Italic).fontWeight(FontWeight.Bold)
+        if (this.model.allowed) {
+          Tool({ icon: 'back', label: '返回全部照片', color: this.theme.ink, act: this.back })
+          Text('按月选择').fontSize(21).fontColor(this.theme.ink)
+        } else {
+          Text() {
+            Span('Picky').fontColor(this.theme.ink)
+            Span('.').fontColor(this.theme.accent)
+          }.fontFamily('serif').fontSize(42).fontStyle(FontStyle.Italic).fontWeight(FontWeight.Bold)
+        }
         Blank()
         Tool({ icon: 'settings', label: '设置', color: this.theme.ink, act: this.settings })
       }.height(80).width('100%')
@@ -120,12 +129,6 @@ export struct Home {
         Primary({ text: '允许访问照片', theme: this.theme, act: () => { this.model.reload(true) } })
         Blank()
       } else {
-        Row() {
-          Text('相似照片 PK').fontWeight(FontWeight.Medium).fontColor(this.theme.ink)
-          Blank()
-          Tool({ icon: 'next', label: '开始相似照片 PK', color: this.theme.ink, act: () => this.launch([], true) })
-        }.width('100%').height(50).margin({ top: 12 }).borderRadius(6).border({ width: 1, color: this.theme.ink })
-        .padding({ left: 16 }).onClick(() => this.launch([], true))
         if (this.model.available.length === 0) {
           Blank()
           Text('没有待整理的照片').fontSize(21).fontColor(this.theme.ink)
@@ -142,7 +145,7 @@ export struct Home {
             Tool({ icon: 'next', label: '下一年', color: this.theme.ink, usable: this.years().indexOf(this.year) > 0,
               act: () => { this.year = this.years()[this.years().indexOf(this.year) - 1] } })
             Blank()
-            Text(this.count() === this.model.available.length ? '全部整理  ☑' : '全部整理  ☐')
+            Button(this.count() === this.model.available.length ? '全部整理  ☑' : '全部整理  ☐').backgroundColor(Color.Transparent)
               .fontColor(this.theme.ink).fontSize(15).height(48).onClick(() => this.pickAll())
           }.height(62).width('100%')
           Column({ space: 4 }) {
@@ -169,10 +172,10 @@ export struct Home {
           Text(this.model.stars.length.toString()).fontColor(this.theme.ink)
         }.height(50).width('100%')
         Primary({ text: this.count() > 0 ? '开始整理 ' + this.count() + ' 张' :
-          (this.model.groups.length ? '继续整理' : '选择月份'), theme: this.theme,
-          usable: this.count() > 0 || this.model.groups.length > 0, act: () => {
-            if (this.count()) this.launch(this.selected, false)
-            else this.model.resumeRound()
+          (this.canResume() ? '继续整理' : '选择月份'), theme: this.theme,
+          usable: this.count() > 0 || this.canResume(), act: () => {
+            if (this.count()) this.launch(this.selected)
+            else this.launch([])
           } })
       }
     }.width('100%').height('100%').padding({ left: 22, right: 22, bottom: 12 })

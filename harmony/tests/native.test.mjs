@@ -192,3 +192,35 @@ test('PK album winner and its exact peer set survive restart without auto-deleti
   assert.equal(next.available.length, 0)
   assert.equal(next.bin.length, 2)
 })
+
+test('cold launch always opens all remaining photos across modes and excludes filed photos', async () => {
+  const { model, ctx, Organizer, sys, a, b, c } = await fixture()
+  model.start([a.month], false)
+  const sorted = model.groups[0][0]
+  await model.choose(sorted, A.Keep)
+  const filed = model.groups[0][0]
+  sys.members = sys.photos.filter(p => p.uri === filed.uri)
+  const next = new Organizer()
+  await next.open(ctx)
+  assert.equal(next.isHome(), true)
+  const pending = [a,b,c].filter(p => p.key !== sorted.key && p.key !== filed.key)
+  assert.deepEqual(next.groups.map(g => g[0].key), pending.map(p => p.key))
+  sys.members = []
+  await next.reload()
+  assert.deepEqual(next.groups.map(g => g[0].key), [pending[0].key, filed.key])
+})
+
+test('home order and undo survive visiting a month, with no repeated decisions', async () => {
+  const { model, a, b, c } = await fixture()
+  await model.choose(a, A.Star)
+  model.start([b.month], false)
+  const other = model.groups[0][0]
+  await model.choose(other, A.Remove)
+  model.start([], false)
+  assert.equal(model.done, 1)
+  assert.deepEqual(model.groups.flat().map(p => p.key), [b,c].filter(p => p.key !== other.key).map(p => p.key))
+  await model.undo()
+  assert.equal(model.groups[0][0].key, a.key)
+  assert.equal(model.stars.length, 0)
+  assert.equal(model.bin[0].key, other.key)
+})

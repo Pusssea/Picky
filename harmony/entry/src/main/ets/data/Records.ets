@@ -17,7 +17,6 @@ export class Settings {
   tinted: string[] = []
   months: number[] = []
   pk: boolean = false
-  active: boolean = false
 }
 
 export class Receipt {

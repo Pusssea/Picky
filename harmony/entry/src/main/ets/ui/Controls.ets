@@ -30,7 +30,8 @@ export struct Tool {
       Path().width(24).height(24).commands(this.pathInPixels()).strokeWidth(1.8).stroke(this.color)
         .fill(this.icon === 'star' ? this.color : '#00000000')
     }.width(this.diameter).height(this.diameter).backgroundColor(this.bg).enabled(this.usable)
-    .accessibilityText(this.label).onClick(this.act)
+      .clickEffect({ level: ClickEffectLevel.LIGHT })
+      .accessibilityText(this.label).onClick(this.act)
   }
 }
 
@@ -45,6 +46,7 @@ export struct Primary {
     Button(this.text, { type: ButtonType.Normal }).width('100%').height(56).borderRadius(6)
       .backgroundColor(this.usable ? (this.danger ? this.theme.accent : this.theme.ink) : this.theme.line)
       .fontColor(this.usable ? this.theme.paper : this.theme.muted).fontSize(16).enabled(this.usable)
+      .clickEffect({ level: ClickEffectLevel.LIGHT })
       .onClick(this.act)
   }
 }

@@ -17,6 +17,8 @@ struct Index {
   @State private theme: Palette = new Palette(false)
   @State private view: View = View.Main
   @State private settings: boolean = false
+  @State private section: string = ''
+  @State private months: boolean = false
   @State private selected: Photo | undefined = undefined
   @State private album: Book | undefined = undefined
   @State private chosen: Photo[] = []
@@ -75,6 +77,13 @@ struct Index {
     this.target = undefined
   }
 
+  private closeSettings(): void {
+    if (this.section === '核对图库') this.section = '图库联动'
+    else if (this.section === '无感调节') this.section = '手势与预览'
+    else if (this.section) this.section = ''
+    else this.settings = false
+  }
+
   private back(): boolean {
     if (this.model.busy || this.fading) return true
     this.model.message = ''
@@ -82,13 +91,15 @@ struct Index {
     else if (this.winner || this.filing.length) {
       this.winner = undefined
       this.filing = []
-    } else if (this.settings) this.settings = false
+    } else if (this.settings) this.closeSettings()
     else if (this.selected || this.multi) this.clearSelection()
     else if (this.view !== View.Main) this.view = View.Main
-    else if (this.model.active) {
-      this.model.stop()
-      this.model.settings.active = false
-      this.model.save()
+    else if (this.months) {
+      this.months = false
+      if (!this.model.isHome() && this.model.allowed) this.model.start([], false)
+    } else if (this.model.active && !this.model.isHome()) {
+      if (this.model.settings.pk) this.model.start([], false)
+      else this.months = true
     } else return false
     return true
   }
@@ -163,7 +174,7 @@ struct Index {
   tile(p: Photo, crop: boolean, swipe: boolean) {
     PhotoTile({ uri: p.uri, crop: crop, canSwipe: swipe, zoom: this.model.settings.zoom,
       strength: this.model.settings.strength, restore: this.view === View.Bin,
-      tap: () => this.tap(p),
+      tappable: this.view !== View.Main || this.model.settings.pk, tap: () => this.tap(p),
       preview: (scale: number) => {
         this.peek = scale > 0 ? p.uri : ''
         this.zoom = scale
@@ -191,7 +202,7 @@ struct Index {
       Divider().width(28).strokeWidth(2)
         .color(this.view === (bin ? View.Bin : View.Stars) ? this.theme.accent : this.theme.paper)
     }.layoutWeight(1).justifyContent(FlexAlign.Center).height(54)
-    .onClick(() => this.review(bin))
+    .clickEffect({ level: ClickEffectLevel.LIGHT }).onClick(() => this.review(bin))
   }
 
   @Builder
@@ -276,12 +287,29 @@ struct Index {
   }
 
   @Builder
+  modes() {
+    Menu() {
+      MenuItem({ content: '按月选择' }).onClick(() => { this.months = true })
+      MenuItem({ content: '相似照片 PK' }).onClick(() => { this.model.start([], true) })
+      MenuItem({ content: '模式三', labelInfo: '敬请期待' }).enabled(false)
+      MenuItem({ content: '模式四', labelInfo: '敬请期待' }).enabled(false)
+    }
+  }
+
+  @Builder
   sort() {
     Column() {
       Row() {
-        Tool({ icon: 'back', label: '返回月份', color: this.theme.ink, act: () => { this.back() } })
-        if (this.model.settings.undo) {
-          Tool({ icon: 'settings', label: '设置', color: this.theme.ink, act: () => { this.settings = true } })
+        if (!this.model.isHome()) {
+          Tool({ icon: 'back', label: '返回', color: this.theme.ink, act: () => { this.back() } })
+        }
+        Tool({ icon: 'settings', label: '设置', color: this.theme.ink, act: () => { this.settings = true } })
+        if (this.model.isHome()) {
+          if (this.model.settings.undo) {
+            this.undoButton()
+          } else {
+            Blank().width(48)
+          }
         }
         Column({ space: 6 }) {
           Text(this.model.done + '   /   ' + (this.model.done + this.model.groups.length) +
@@ -290,11 +318,13 @@ struct Index {
             type: ProgressType.Linear }).width(108).style({ strokeWidth: 2 }).color(this.theme.accent)
             .backgroundColor(this.theme.line)
         }.layoutWeight(1)
-        if (this.model.settings.undo) {
-          Blank().width(48)
+        if (this.model.isHome()) {
+          Button('其他模式 ▾').height(48).fontSize(15).fontColor(this.theme.ink)
+            .backgroundColor(Color.Transparent).bindMenu(this.modes, { placement: Placement.BottomRight })
+        } else if (this.model.settings.undo) {
           this.undoButton()
         } else {
-          Tool({ icon: 'settings', label: '设置', color: this.theme.ink, act: () => { this.settings = true } })
+          Blank().width(48)
         }
       }.height(56).width('100%').padding({ left: 12, right: 12 })
       Stack({ alignContent: Alignment.Top }) {
@@ -303,10 +333,14 @@ struct Index {
         } else {
           Column({ space: 14 }) {
             Text(this.model.scanning ? '正在查找相似照片' : this.model.done === 0 && this.model.settings.pk ?
-              '没有找到相似照片' : '已整理 ' + this.model.done + (this.model.settings.pk ? ' 组' : ' 张'))
+              '没有找到相似照片' : this.model.done === 0 ? '没有待整理的照片' : '已整理 ' + this.model.done + (this.model.settings.pk ? ' 组' : ' 张'))
               .fontSize(18).fontColor(this.theme.muted)
-            Button('返回月份').backgroundColor(Color.Transparent).fontColor(this.theme.accent)
-              .onClick(() => { this.back() })
+            Button(this.model.isHome() ? '刷新图库' : this.model.settings.pk ? '返回全部照片' : '返回选月')
+              .backgroundColor(Color.Transparent).fontColor(this.theme.accent)
+              .onClick(() => {
+                if (this.model.isHome()) this.model.reload()
+                else this.back()
+              })
           }.width('100%').height('100%').justifyContent(FlexAlign.Center)
         }
         if (this.motion.side === Action.Star) {
@@ -320,7 +354,7 @@ struct Index {
       Scroll() {
         Row({ space: 8 }) {
           ForEach(this.model.books(), (b: Book) => {
-            Text(b.name + '  ' + b.members.size).fontColor(this.theme.ink).fontSize(14).borderRadius(6)
+            Button(b.name + '  ' + b.members.size).fontColor(this.theme.ink).fontSize(14).borderRadius(6)
               .backgroundColor('#2A' + this.color(b).slice(1)).padding({ left: 10, right: 10, top: 7, bottom: 7 })
               .onClick(() => { this.album = b; this.view = View.Album })
           }, (b: Book) => b.uri + b.name + b.members.size)
@@ -405,7 +439,7 @@ struct Index {
       }
       if (this.selected) {
         if (this.view === View.Bin) {
-          Text('★  改为收藏').fontColor(this.theme.yellow).height(48)
+          Button('改为收藏').backgroundColor(Color.Transparent).fontColor(this.theme.yellow).height(48)
             .onClick(() => { if (this.selected) this.change(this.selected, Action.Star) })
         }
         Stack() {
@@ -484,7 +518,7 @@ struct Index {
               Row() {
                 Text(b.name).fontColor(this.theme.ink).layoutWeight(1)
                 Text(b.members.size + ' 张').fontSize(14).fontColor(this.theme.muted)
-              }.height(56).width('100%').onClick(() => {
+              }.height(56).width('100%').clickEffect({ level: ClickEffectLevel.LIGHT }).onClick(() => {
                 if (this.winner) this.submit(this.winner, Action.Filed, b)
                 else this.fileTo(b)
               })
@@ -525,15 +559,19 @@ struct Index {
   build() {
     Stack({ alignContent: Alignment.Center }) {
       if (this.settings) {
-        SettingsPage({ model: this.model, theme: this.theme, exit: () => { this.settings = false },
+        SettingsPage({ model: this.model, theme: this.theme, section: $section, exit: () => { this.closeSettings() },
           color: (n: number) => this.setTone(n) })
       } else if (this.view !== View.Main) {
         this.reviewPage()
-      } else if (this.model.active) {
+      } else if (this.model.active && !this.months) {
         this.sort()
       } else {
         Home({ model: this.model, theme: this.theme, settings: () => { this.settings = true },
-          launch: (months: number[], pk: boolean) => this.model.start(months, pk),
+          back: () => { this.back() },
+          launch: (months: number[]) => {
+            this.months = false
+            if (months.length) this.model.start(months, false)
+          },
           review: (bin: boolean) => this.review(bin) })
       }
       if (this.motion.progress > 0) {
@@ -548,7 +586,7 @@ struct Index {
       if (this.model.message.length && !this.winner && !this.confirm.length && !this.filing.length) {
         Column() {
           Blank()
-          Text(this.model.message + '    ×').fontColor(this.theme.paper).fontSize(14)
+          Text(this.model.message + '    ×').clickEffect({ level: ClickEffectLevel.LIGHT }).fontColor(this.theme.paper).fontSize(14)
             .padding(14).backgroundColor(this.theme.ink).borderRadius(6).width('92%')
             .onClick(() => { this.model.message = '' })
         }.width('100%').height('100%').padding({ bottom: 92 }).hitTestBehavior(HitTestMode.Transparent)

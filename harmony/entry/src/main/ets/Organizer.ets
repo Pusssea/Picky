@@ -36,6 +36,13 @@ export class Organizer {
   private gallery?: Gallery
   private marks: Map<string, Action> = new Map()
   private scanId: number = 0
+  private homeOrder: Photo[][] = []
+  private homeHistory: History[] = []
+  private homeDone: number = 0
+
+  isHome(): boolean {
+    return this.active && !this.settings.pk && this.settings.months.length === 0
+  }
 
   async open(ctx: common.UIAbilityContext): Promise<void> {
     this.busy = true
@@ -45,7 +52,7 @@ export class Organizer {
       this.settings = await this.store.settings()
       if (this.gallery.readable()) {
         await this.load()
-        if (this.settings.active) this.start(this.settings.months, this.settings.pk)
+        this.start([], false)
       }
     } catch {
       this.message = '暂时无法读取图库，请检查照片权限后重试'
@@ -94,7 +101,9 @@ export class Organizer {
       if (request) await this.gallery.authorize(false)
       await this.load()
       this.message = ''
-      if (this.groups.length > 0) {
+      if (!this.active) this.start([], false)
+      else if (this.isHome()) this.restoreHome(this.groups)
+      else if (this.groups.length > 0) {
         const keys = new Set<string>(this.available.map((p: Photo) => p.key))
         this.groups = this.groups.filter((g: Photo[]) => g.every((p: Photo) => keys.has(p.key)))
       }
@@ -120,12 +129,37 @@ export class Organizer {
       !this.settings.custom || this.settings.pinned.includes(b.uri)).slice(0, 4)
   }
 
+  private shuffled(photos: Photo[]): Photo[][] {
+    for (let i = photos.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1))
+      const tmp = photos[i]
+      photos[i] = photos[j]
+      photos[j] = tmp
+    }
+    return photos.map((p: Photo) => [p])
+  }
+
+  private restoreHome(order: Photo[][]): void {
+    const remaining = new Map<string, Photo>()
+    this.available.forEach((p: Photo) => { remaining.set(p.key, p) })
+    const kept: Photo[][] = []
+    for (const row of order) {
+      const current = remaining.get(row[0].key)
+      if (current) kept.push([current])
+      remaining.delete(row[0].key)
+    }
+    this.groups = kept.concat(this.shuffled(Array.from(remaining.values())))
+  }
+
   start(months: number[], pk: boolean): void {
+    if (this.isHome()) {
+      this.homeOrder = this.groups
+      this.homeHistory = this.previous
+      this.homeDone = this.done
+    }
     this.stop()
     this.settings.months = months.slice()
     this.settings.pk = pk
-    this.settings.active = true
-    this.save()
     this.active = true
     this.done = 0
     this.message = ''
@@ -135,22 +169,21 @@ export class Organizer {
       this.scanning = true
       this.find(this.scanId, this.available.slice())
     } else {
-      const deck = this.available.filter((p: Photo) => months.includes(p.month))
-      for (let i = deck.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1))
-        const tmp = deck[i]
-        deck[i] = deck[j]
-        deck[j] = tmp
+      if (months.length) {
+        this.groups = this.shuffled(this.available.filter((p: Photo) => months.includes(p.month)))
+      } else {
+        this.restoreHome(this.homeOrder)
+        this.previous = this.settings.undo ? this.homeHistory : []
+        this.done = this.homeDone
+        this.homeOrder = []
+        this.homeHistory = []
       }
-      this.groups = deck.map((p: Photo) => [p])
     }
   }
 
-  resumeRound(): void {
-    if (!this.groups.length) return
-    this.active = true
-    this.settings.active = true
-    this.save()
+  clearUndo(): void {
+    this.previous = []
+    this.homeHistory = []
   }
 
   stop(): void {
@@ -263,7 +296,7 @@ export class Organizer {
     this.message = ''
     try {
       const outcomes = await this.gallery.trash(rows, this.marks)
-      this.previous = []
+      this.clearUndo()
       // A partial result must not reorder the photos that are still waiting.
       const updates = outcomes.filter((c: Change) => c.action !== Action.Remove)
       if (updates.length) await this.persist(updates)

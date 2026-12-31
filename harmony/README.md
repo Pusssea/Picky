@@ -21,12 +21,18 @@ hvigorw.bat --mode module -p product=default -p module=entry@default -p buildMod
 node --experimental-transform-types --test tests/*.test.mjs
 ```
 
+## 0.4.3 整理入口
+
+授权后从全部待整理照片开始。通过右上「其他模式」进入按月选择或相似照片 PK，模式三和模式四暂未开放。设置分为手势与预览、逐张整理、相似照片 PK、图库联动。按月和全部照片共用逐张底部按钮。
+
+整理分类长期保存在本机。鸿蒙端在应用存活期间保留默认队列的顺序和撤回，切换回来过滤其他模式已处理的照片。冷启动重新排列全部待整理照片，进程结束后无法撤回上次操作。
+
 ## 图库操作边界
 
-- 月份与 PK 共用照片身份、整理记录和决定方向。左滑待删，右滑保留，上滑到星标只做临时收藏，上滑到图库相册则请求添加原照片。PK 左滑整组进入复核队列，右滑只保留当前张。预览不会提交决定。
+- 全部照片、月份与 PK 共用照片身份、整理记录和决定方向。左滑待删，右滑保留，上滑到星标只做临时收藏，上滑到图库相册则请求添加原照片。PK 左滑整组进入复核队列，右滑只保留当前张。预览不会提交决定。
 - 仅列出图库返回的用户相册，过滤常见应用自动保存名称。收藏夹可固定 4 个，允许更换底色。新建相册先在手机图库完成，返回应用刷新。当前使用公开的 [MediaAlbumChangeRequest](https://developer.huawei.com/consumer/cn/doc/HarmonyOS-references/arkts-apis-photoaccesshelper-mediaalbumchangerequest/) 添加已有资源，提交后按相册 URI 和照片标识回查。撤回只移除当次新增的成员关系。不会另存低清副本、改动系统爱心标记，或从来源相册移除原件。系统决定原图物理位置。
 - 复核页明确确认后，最多提交本次复核的 200 张。调用 [MediaAssetChangeRequest.deleteAssets](https://developer.huawei.com/consumer/cn/doc/harmonyOS-references/arkts-apis-photoaccesshelper-mediaassetchangerequest/) 请求系统回收。未使用文件删除操作。系统返回后重新查询主图库。仍可见的照片留在原队列，读取失效时保留未核实记录，恢复可见后需要重新复核。系统受理且已从主图库移出的记录单独保留，实际回收与恢复情况请在图库 → 最近删除核对。
-- 设置 → 核对图库按文件名搜索。主图库不可见可能由权限、迁移或媒体索引变化导致。应用不会根据文件名猜测原件，也不会把未核实状态显示为已进入最近删除。
+- 设置 → 图库联动 → 核对图库按文件名搜索。主图库不可见可能由权限、迁移或媒体索引变化导致。应用不会根据文件名猜测原件，也不会把未核实状态显示为已进入最近删除。
 
 ## 真机验收清单
 

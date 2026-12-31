@@ -1,5 +1,19 @@
 # Picky UI 审查清单
 
+## 0.4.3 原生鸿蒙首版
+
+新平台无已安装的旧版 HAP。Android 参考使用 delivery/v043 的 newHome、long、newSettings、newQueue、newAsk 和 newFiling。以下文件相对 delivery/harmony。SDK Previewer 使用 720×1520、280 dpi、浅色、竖屏。通过本地帧通道取出 JPEG，命令管道未连接 IDE，未注入手势。无真机截图。测试工程与正式构建分离，使用 Android 模拟器长图截图作为静态样图，出现的内层操作盘属于样图。正式 HAP 中不包含测试资源。
+
+| 范围 | 观察与状态 |
+|---|---|
+| 入口 | frameActual-0.jpg 是原生未授权入口，入口按钮和标题可见。授权页没有图库内容，权限发放待验 |
+| 月份与图标 | frameHome-0.jpg 的图标按像素绘制导致尺寸偏小，改为按密度换算。frameHomeB-0.jpg 可见完整 12 格、计数、PK 入口与底部按钮。单指滑选、横屏和大字未测 |
+| 逐张、PK、设置 | frameSortNew-0.jpg、framePK-0.jpg、framePrefsA-0.jpg 静态核对排版与长图。设置截图为图标调整前版本。最终离场及下一张抬升在截图后调整，未录制手势、未验证实际照片解码或滚动性能 |
+| 复核与存入 | frameQueueB-0.jpg、frameAskB-0.jpg、frameSheet-0.jpg 对照复核数量、返回入口、取消与目标相册。未按下系统回收确认。未验证设备图库权限、用户相册成员、最近删除、取消、撤回与恢复 |
+| 自动化 | alltests.txt 使用本地数据替身测试拒绝授权、取消、身份变化、部分成功、重复提交、状态重建、被动失去可见性、PK 同组规则和相册回读。未测试系统服务或硬件。 |
+
+本次清理后，旧版 0.3.0 及更早版本的引用仅作历史记录，无法用旧文件重新验收。
+
 ## 0.4.3 实测记录
 
 证据相对 delivery/v043。隔离 Picky AVD 只读启动，Android 15 API 35，软件渲染、720×1520、280 dpi、字体 1.0、默认动画。16 张测试素材，另复制长图作 DCIM/Camera/doc.png。旧版 0.4.2 代码 2c1b9b3，baselineHash.txt 核对 ED3531E6 前缀。最终包 4531f87，installed.txt 核对 2E0AAA27 前缀。中间包 A4851AD6 仅作单独列明的证据。

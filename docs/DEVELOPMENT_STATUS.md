@@ -1,3 +1,13 @@
+# Picky 0.4.3 双端调试工程
+
+Android 源码继续使用 4531f87，APK 与 v043 基线一致。鸿蒙数据层 e387d45，ArkUI 和图库流程 682d3b0，包名 com.picky.gallery。见 [鸿蒙工程与验收步骤](../harmony/README.md)。新工程内不包含调试签名、设备标识或私钥。
+
+交付 delivery/harmony/Picky-HarmonyOS-0.4.3-unsigned.hap，SHA-256 28E0FB975A62D6ED69C59E5211751D1BA2287934F7C2D25F7E805102C3F49931。hvigor assembleHap 和包结构检查通过，仅声明图库读写。hbuild-final.txt 有 39 处可能抛出异常的 SDK 调用警告，集中在图库和数据层，主要由调用方处理。签名未配置。14 项 Node 测试通过，含 7 项真实控制器与图库替身、内存 SQLite 联合测试。Android 48 项测试及离线构建、lint 通过。见 alltests.txt、verified.txt、build-android-final.log。HDC 未连接设备，未在手机上安装、删除或移动照片。
+
+本机首次构建所用 Command Line Tools 6.0.2.650 来自第三方分发镜像，压缩包哈希匹配该镜像的 SHA-256 9075E5954E58D4CE94D89B85280253036C2638CBE8C33453B1D7674014FEF67C。未取得华为官方哈希用于独立比对。工具不随源码包分发。真机签名建议使用华为官方下载的 DevEco Studio 重新构建。
+
+按清理请求，0.1 到 0.3.0 的历史交付包、截图、临时脚本及测量文件共 21 个顶层项已移到 Windows 回收站，未清空。明细见 delivery/harmony/legacy-cleanup.csv。以下历史说明及旧清单中的这些交付路径已失效。0.3.1 起的交付物、工具环境说明、源码与 Git 历史保留。
+
 # Picky V0.4.3 调试候选版
 
 源码 4531f87，数据层 41a3eea。交付 delivery/v043/Picky-0.4.3-debug.apk，versionCode 8。SHA-256 2E0AAA2789592EF5F5991334F876AB55950AA613D7FF7FACB327C5CF8CB38214。APK v2 验签通过，隔离模拟器安装哈希一致。离线 testDebugUnitTest、assembleDebug、lintDebug 成功，48 项单测通过，lint 无问题。见 build-final.log、signature.txt、installed.txt、tests.csv 与 UI_REVIEW_CHECKLIST.md。

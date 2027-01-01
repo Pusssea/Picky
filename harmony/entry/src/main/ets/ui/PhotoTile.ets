@@ -44,6 +44,7 @@ export struct PhotoTile {
   private distance: number = 0
   private drag: Drag = new Drag()
   tap: () => void = () => {}
+  settled: () => void = () => {}
   preview: (scale: number) => void = () => {}
   update: (motion: Motion) => void = () => {}
   release: (action: Action, x: number, full: boolean) => void = () => {}
@@ -161,7 +162,13 @@ export struct PhotoTile {
         Image(this.uri).width('100%').height('100%').borderRadius(6)
           .objectFit(this.crop ? ImageFit.Cover : ImageFit.Contain).draggable(false)
           .opacity(this.pressed ? 0.8 : 1)
-          .onError(() => { this.broken = true })
+          .onComplete(event => {
+            if (event?.loadingStatus === 1) this.settled()
+          })
+          .onError(() => {
+            this.broken = true
+            this.settled()
+          })
           .rotate({ angle: 8 * Math.max(-1, Math.min(1, this.dx / (this.w * 0.72))) })
           .translate({ x: this.dx, y: this.dy })
       }

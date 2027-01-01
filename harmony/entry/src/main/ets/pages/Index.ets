@@ -34,6 +34,7 @@ struct Index {
   @State private fading: boolean = false
   @State private picked: string = ''
   @State private flying: Action = Action.None
+  @State private settledCards: string[] = []
   @State private groupHeight: number = 500
   @StorageProp('pickyForeground') @Watch('resume') private foreground: number = 0
   private ready: boolean = false
@@ -141,6 +142,7 @@ struct Index {
       await this.model.choose(p, action, book)
     } finally {
       this.flying = Action.None
+      this.picked = ''
       this.fading = false
       if (this.refreshAfterSwipe) {
         this.refreshAfterSwipe = false
@@ -152,6 +154,7 @@ struct Index {
   private decide(p: Photo, action: Action, book?: Book): void {
     if (this.fading || this.model.busy || this.winner) return
     if (!this.model.settings.pk) {
+      this.picked = p.key
       this.fading = true
       this.getUIContext().animateTo({ duration: 210, curve: Curve.EaseOut }, () => {
         this.flying = action
@@ -189,10 +192,13 @@ struct Index {
   }
 
   @Builder
-  tile(p: Photo, crop: boolean, swipe: boolean) {
+  tile(p: Photo, crop: boolean, swipe: boolean, deck: boolean = false) {
     PhotoTile({ uri: p.uri, crop: crop, canSwipe: swipe, zoom: this.model.settings.zoom,
       strength: this.model.settings.strength, restore: this.view === View.Bin,
       tappable: this.view !== View.Main || this.model.settings.pk, tap: () => this.tap(p),
+      settled: () => {
+        if (deck && !this.settledCards.includes(p.key)) this.settledCards = this.settledCards.concat([p.key])
+      },
       preview: (scale: number) => {
         this.peek = scale > 0 ? p.uri : ''
         this.zoom = scale
@@ -257,6 +263,24 @@ struct Index {
     return this.flying === Action.None ? 0.94 + this.motion.progress * 0.06 : 1
   }
 
+  private front(p: Photo): boolean { return this.model.groups[0]?.[0]?.key === p.key }
+
+  private deckReady(): boolean {
+    return this.model.settings.pk || this.model.groups.slice(0, 2).every((g: Photo[]) =>
+      this.settledCards.includes(g[0].key))
+  }
+
+  private departure(p: Photo): Action {
+    return this.picked === p.key ? this.flying : Action.None
+  }
+
+  private cardOpacity(p: Photo): number {
+    if (this.front(p)) return this.departure(p) === Action.None ? 1 : 0
+    if (this.model.groups[1]?.[0]?.key !== p.key) return 0
+    return this.picked === this.model.groups[0][0].key && this.flying !== Action.None ? 1 :
+      Math.min(1, this.motion.progress * 1.4)
+  }
+
   private cols(): number { return (this.model.groups[0]?.length ?? 0) > 4 ? 3 : 2 }
   private rows(): number { return Math.ceil((this.model.groups[0]?.length ?? 1) / this.cols()) }
 
@@ -287,20 +311,18 @@ struct Index {
       .width('100%').height('100%').padding(12)
       .onAreaChange((_a: Area, b: Area) => { this.groupHeight = Number(b.height) })
     } else {
-      ForEach(this.model.groups.slice(1, 3), (next: Photo[]) => {
-        Image(next[0].uri).width('100%').height('100%').objectFit(ImageFit.Contain)
-          .opacity(this.model.groups[1]?.[0]?.key === next[0].key ?
-            (this.flying === Action.None ? Math.min(1, this.motion.progress * 1.4) : 1) : 0)
-          .scale({ x: this.lift(), y: this.lift() })
-          .draggable(false).hitTestBehavior(HitTestMode.None)
-      }, (next: Photo[]) => next[0].key + 'prefetch')
-      ForEach(this.model.groups[0] ?? [], (p: Photo) => {
+      // Keep the same decoded Image when a prefetched card becomes the front card.
+      ForEach(this.model.groups.slice(0, 3).map((g: Photo[]) => g[0]), (p: Photo) => {
         Stack() {
-          this.tile(p, false, true)
+          this.tile(p, false, true, true)
         }.width('100%').height('100%')
-        .translate({ x: this.flying === Action.Remove ? '-130%' : this.flying === Action.Keep ? '130%' : '0%',
-          y: this.flying === Action.Star ? '-130%' : '0%' })
-        .opacity(this.flying === Action.None ? 1 : 0)
+        .zIndex(this.front(p) ? 2 : 1)
+        .hitTestBehavior(this.front(p) && this.deckReady() ? HitTestMode.Default : HitTestMode.None)
+        .translate({ x: this.departure(p) === Action.Remove ? '-130%' : this.departure(p) === Action.Keep ? '130%' : '0%',
+          y: this.departure(p) === Action.Star ? '-130%' : '0%' })
+        .scale({ x: this.front(p) ? 1 : this.lift(), y: this.front(p) ? 1 : this.lift() })
+        .opacity(this.cardOpacity(p))
+        .onDisAppear(() => { this.settledCards = this.settledCards.filter((key: string) => key !== p.key) })
       }, (p: Photo) => p.key)
     }
   }
@@ -419,7 +441,7 @@ struct Index {
             bg: '#1936B878', act: () => this.decide(p, Action.Keep) })
         }
       }
-    }.width('100%').justifyContent(FlexAlign.SpaceEvenly).padding({ top: 10, bottom: 10 })
+    }.width('100%').justifyContent(FlexAlign.SpaceEvenly).padding({ top: 10, bottom: 10 }).enabled(this.deckReady())
   }
 
   @Builder

@@ -258,12 +258,13 @@ struct Index {
   }
 
   private cols(): number { return (this.model.groups[0]?.length ?? 0) > 4 ? 3 : 2 }
+  private rows(): number { return Math.ceil((this.model.groups[0]?.length ?? 1) / this.cols()) }
 
   @Builder
-  cards(group: Photo[]) {
+  cards() {
     if (this.model.settings.pk) {
       Grid() {
-        ForEach(group, (p: Photo, i: number) => {
+        ForEach(this.model.groups[0] ?? [], (p: Photo, i: number) => {
           GridItem() {
             Stack() {
               this.tile(p, false, true)
@@ -277,12 +278,12 @@ struct Index {
           .translate({ x: this.fading && this.picked === p.key ?
             ((this.cols() - 1) / 2 - (i % this.cols())) * (this.area - 24) / this.cols() : 0,
             y: this.fading && this.picked === p.key ?
-            ((Math.ceil(group.length / this.cols()) - 1) / 2 - Math.floor(i / this.cols())) *
-              this.groupHeight / Math.ceil(group.length / this.cols()) : 0 })
+            ((this.rows() - 1) / 2 - Math.floor(i / this.cols())) *
+              this.groupHeight / this.rows() : 0 })
           .animation({ duration: 420, curve: Curve.EaseOut })
         }, (p: Photo) => p.key)
       }.columnsTemplate(this.cols() === 3 ? '1fr 1fr 1fr' : '1fr 1fr')
-      .rowsTemplate('1fr '.repeat(Math.ceil(group.length / this.cols())).trim()).columnsGap(6).rowsGap(6)
+      .rowsTemplate('1fr '.repeat(this.rows()).trim()).columnsGap(6).rowsGap(6)
       .width('100%').height('100%').padding(12)
       .onAreaChange((_a: Area, b: Area) => { this.groupHeight = Number(b.height) })
     } else {
@@ -293,7 +294,7 @@ struct Index {
           .scale({ x: this.lift(), y: this.lift() })
           .draggable(false).hitTestBehavior(HitTestMode.None)
       }, (next: Photo[]) => next[0].key + 'prefetch')
-      ForEach(group, (p: Photo) => {
+      ForEach(this.model.groups[0] ?? [], (p: Photo) => {
         Stack() {
           this.tile(p, false, true)
         }.width('100%').height('100%')
@@ -347,7 +348,7 @@ struct Index {
       }.height(56).width('100%').padding({ left: 12, right: 12 })
       Stack({ alignContent: Alignment.Top }) {
         if (this.model.groups.length) {
-          this.cards(this.model.groups[0])
+          this.cards()
         } else {
           Column({ space: 14 }) {
             Text(this.model.scanning ? '正在查找相似照片' : this.model.done === 0 && this.model.settings.pk ?
@@ -366,7 +367,9 @@ struct Index {
         }
       }.width('100%').layoutWeight(1).clip(true)
       if (this.model.groups.length) {
-        this.actions(this.model.groups[0][0])
+        ForEach(this.model.groups.slice(0, 1), (group: Photo[]) => {
+          this.actions(group[0])
+        }, (group: Photo[]) => group[0].key)
       }
       Divider().color(this.theme.line).width('90%')
       Scroll() {

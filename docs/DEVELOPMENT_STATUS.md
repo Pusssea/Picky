@@ -1,5 +1,9 @@
 # Picky 0.4.3 全部照片入口更新
 
+## 鸿蒙 0.4.3 队首绑定修复
+
+前次保存时序修改仍会显示旧卡。改为在 ArkUI 的 ForEach 内读取当前组，操作按钮按首张照片的 key 更新。交付目录 delivery/harmony-binding-01，签名包 SHA-256 为 480AE4371537D6888DDC4E501CE49ECAFE7A297805565083DCF262E97F844A3C。验签、Mate 80 Pro 覆盖安装成功，updateTime 1798779172463。17 项离线测试及 Android 离线单测、构建和 lint 通过。用 Node 24 运行 node harmony/tests/card-binding.mjs 并传入 SDK 调试构建生成的 pages/Index.ts，回放结果见 before.log、after.log。
+
 ## 鸿蒙 0.4.3 单卡提交修复
 
 Mate 80 Pro（API 26）已覆盖安装调试签名包，保留 versionCode 8。delivery/harmony-swipe-01 中 Picky-HarmonyOS-0.4.3-swipe-fix-signed.hap 的 SHA-256 为 774096E29944D5C41891BE36EF3382EABE99BAD51AD7A0B2F99D4435BA7C57D6。官方工具验签通过，HDC 返回安装成功。17 项离线测试通过，Android 离线单测、构建和 lint 通过。实机连续滑动待验。

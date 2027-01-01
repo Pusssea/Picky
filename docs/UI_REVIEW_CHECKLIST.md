@@ -1,5 +1,9 @@
 # Picky UI 审查清单
 
+## 鸿蒙 0.4.3 单卡闪回
+
+离线已测慢写入、重复提交和失败恢复。真机视觉待验，用户设备没有隔离测试素材，未截取私人图库。用隔离素材 A、B、C 分别在全部照片和月份模式左滑 A、右滑 B，核对进度仅增加两次、待删除仅有 A、C 稳定显示。录屏逐帧检查旧卡片未回中心，另测前后台切换、未达阈值回弹、反向、长图和撤销。
+
 ## 0.4.3 全部照片入口与设置
 
 证据相对 delivery/v043-modes。隔离 Picky AVD，只读启动，API 35，SwiftShader，720×1520、280 dpi，字体 1.0、默认动画、竖屏。16 张内置测试图，另从其中复制长图、咖啡和猫至 DCIM/Camera。旧包 4531f87，baselineHash.txt 核对 2E0AAA27。中间包 stageHash.txt 为 6F735ACB、newHome.txt 为 270D47E3。新增一份猫图用于 PK 后，共 20 张。最终 Android 源码 990e021，installed.txt 核对 F228872A。db-check.txt 按 position 记录各轮照片身份和方向，实际可见项还会过滤共享分类。

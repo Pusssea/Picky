@@ -37,6 +37,7 @@ struct Index {
   @State private groupHeight: number = 500
   @StorageProp('pickyForeground') @Watch('resume') private foreground: number = 0
   private ready: boolean = false
+  private refreshAfterSwipe: boolean = false
   private timer: number = -1
 
   aboutToAppear(): void {
@@ -47,11 +48,16 @@ struct Index {
   }
 
   aboutToDisappear(): void {
+    this.ready = false
     clearTimeout(this.timer)
     this.model.close()
   }
 
   private resume(): void {
+    if (this.fading && this.flying !== Action.None) {
+      this.refreshAfterSwipe = true
+      return
+    }
     if (this.ready && !this.model.busy) {
       this.setTone(this.model.settings.tone)
       this.clearSelection()
@@ -129,6 +135,20 @@ struct Index {
     this.model.choose(p, action, book)
   }
 
+  private async finishSwipe(p: Photo, action: Action, book?: Book): Promise<void> {
+    try {
+      // Keep the outgoing card hidden until choose advances the queue or reports failure.
+      await this.model.choose(p, action, book)
+    } finally {
+      this.flying = Action.None
+      this.fading = false
+      if (this.refreshAfterSwipe) {
+        this.refreshAfterSwipe = false
+        if (!this.model.message) this.resume()
+      }
+    }
+  }
+
   private decide(p: Photo, action: Action, book?: Book): void {
     if (this.fading || this.model.busy || this.winner) return
     if (!this.model.settings.pk) {
@@ -137,9 +157,7 @@ struct Index {
         this.flying = action
       })
       this.timer = setTimeout(() => {
-        this.submit(p, action, book)
-        this.fading = false
-        this.flying = Action.None
+        this.finishSwipe(p, action, book)
       }, 210)
       return
     }

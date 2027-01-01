@@ -1,5 +1,11 @@
 # Picky 0.4.3 全部照片入口更新
 
+## 鸿蒙 0.4.3 单卡提交修复
+
+Mate 80 Pro（API 26）已覆盖安装调试签名包，保留 versionCode 8。delivery/harmony-swipe-01 中 Picky-HarmonyOS-0.4.3-swipe-fix-signed.hap 的 SHA-256 为 774096E29944D5C41891BE36EF3382EABE99BAD51AD7A0B2F99D4435BA7C57D6。官方工具验签通过，HDC 返回安装成功。17 项离线测试通过，Android 离线单测、构建和 lint 通过。实机连续滑动待验。
+
+## 原始交付
+
 Android 模式与迁移 88bd6fd，按压反馈和设置 990e021，鸿蒙 b3f93dd。保留原 0.4.3 版本号。交付目录 delivery/v043-modes，之前的交付目录保留。详细设备、照片身份和未测项见 UI_REVIEW_CHECKLIST.md。
 
 - Picky-0.4.3-debug.apk，versionCode 8，SHA-256 F228872AE7D27C98D9827B9B2FCCCAD5AD68C62F5A9270759B236DCC5C2AEAE3。离线 testDebugUnitTest、assembleDebug、lintDebug 通过，49 项测试通过，lint 无问题。v2 验签和只读模拟器覆盖安装哈希一致。见 android-final.log、tests.csv、signature.txt、installed.txt 与 directUpgrade.txt。

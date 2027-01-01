@@ -100,6 +100,44 @@ async function fixture() {
 }
 
 const A = rules.Action
+test('swipe stays hidden through slow writes, duplicate release, resume and failure', async () => {
+  const source = readFileSync(new URL('../entry/src/main/ets/pages/Index.ets', import.meta.url), 'utf8')
+  const methods = source.slice(source.indexOf('  private async finishSwipe'), source.indexOf('  private color('))
+  const js = stripTypeScriptTypes('class Screen { ' + methods + ' }', { mode: 'transform' })
+  for (const action of [A.Remove, A.Keep]) {
+    for (const fail of [false, true]) {
+      const { model, a, b } = await fixture()
+      const write = model.store.write.bind(model.store)
+      const gate = Promise.withResolvers()
+      model.store.write = async changes => {
+        await gate.promise
+        if (fail) throw new Error('write failed')
+        return write(changes)
+      }
+      const timers = []
+      const ui = Function('Action', 'Curve', 'setTimeout', js + ';return new Screen()')(
+        A, {}, fn => timers.push(fn))
+      ui.model = model
+      ui.getUIContext = () => ({ animateTo: (_, fn) => fn() })
+      ui.resume = () => assert.equal(model.busy, false)
+      ui.decide(a, action)
+      ui.refreshAfterSwipe = true
+      timers.shift()()
+      ui.decide(a, action)
+      assert.equal(timers.length, 0)
+      assert.equal(ui.flying, action)
+      assert.equal(ui.fading, true)
+      gate.resolve()
+      await new Promise(resolve => setImmediate(resolve))
+      assert.equal(ui.fading, false)
+      assert.equal(ui.flying, A.None)
+      assert.equal(model.groups[0][0].key, fail ? a.key : b.key)
+      assert.equal(model.done, fail ? 0 : 1)
+      assert.equal(Boolean(model.message), fail)
+    }
+  }
+})
+
 test('cancel and permission denial leave every reviewed item intact', async () => {
   const { model, a, sys } = await fixture()
   await model.choose(a, A.Remove)

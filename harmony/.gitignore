@@ -16,4 +16,6 @@
 *.key
 *.pfx
 /signingConfigs/
+**/.sign/
+**/sign-config.json5
 /local.properties
